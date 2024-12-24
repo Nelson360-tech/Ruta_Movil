@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<resources xmlns:tools="http://schemas.android.com/tools">
+        <!-- Tema principal de la aplicación -->
+        <style name="Theme.RutaMovil" parent="Theme.MaterialComponents.DayNight.DarkActionBar">
+            <!-- Color primario de la aplicación -->
+            <item name="colorPrimary">@color/colorPrimary</item>
+            <item name="colorPrimaryVariant">@color/colorPrimaryDark</item>
+            <item name="colorOnPrimary">@color/white</item>
+            <!-- Color secundario de la aplicación -->
+            <item name="colorSecondary">@color/colorSecondary</item>
+            <item name="colorSecondaryVariant">@color/colorSecondaryDark</item>
+            <item name="colorOnSecondary">@color/black</item>
+            <!-- Color de la barra de estado -->
+            <item name="android:statusBarColor" tools:targetApi="l">?attr/colorPrimaryVariant</item>
+        </style>
+</resources>
