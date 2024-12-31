@@ -2,9 +2,8 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("kotlin-parcelize") // Agregado para Parcelable si es necesario
-    id("org.jetbrains.kotlin.plugin.compose") version "1.8.0" // Agregar esta línea para el plugin de Compose
+    id("org.jetbrains.kotlin.plugin.compose") version "2.0.0" // Usa la versión correcta para Kotlin y Compose
 }
-
 
 android {
     namespace = "com.example.rutamovil"
@@ -25,10 +24,9 @@ android {
     }
 
     composeOptions {
-        kotlinCompilerExtensionVersion = "1.4.3"  // Versión del compilador de Kotlin para Compose
-        kotlinCompilerVersion = "1.8.0"  // Asegúrate de que la versión de Kotlin esté alineada con Compose
+        kotlinCompilerExtensionVersion = "1.4.3"  // Versión estable de la extensión del compilador de Compose
+        kotlinCompilerVersion = "1.5.3"  // Asegúrate de que la versión de Kotlin esté alineada con Compose
     }
-
 
     buildTypes {
         getByName("release") {
@@ -49,7 +47,7 @@ android {
 
 dependencies {
     // Kotlin Standard Library (para usar Kotlin)
-    implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22")
+    implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.0.0")
 
     // Dependencias básicas de AndroidX
     implementation("androidx.appcompat:appcompat:1.6.1")  // Para compatibilidad con versiones anteriores de Android
@@ -63,6 +61,9 @@ dependencies {
     implementation("androidx.compose.material:material:1.4.3")
     implementation("androidx.compose.ui:ui-tooling-preview:1.4.3")
     implementation("androidx.navigation:navigation-compose:2.6.0")
+
+    // Dependencia de Material3 para Compose
+    implementation("androidx.compose.material3:material3:1.0.0") // Usa la versión correcta de material3 para Compose
 
     // Librerías de pruebas
     testImplementation("junit:junit:4.13.2")             // Para pruebas unitarias
