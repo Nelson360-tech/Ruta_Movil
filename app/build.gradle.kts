@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -47,26 +49,27 @@ android {
 
 dependencies {
     // Kotlin Standard Library (para usar Kotlin)
-    implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.0.0")
+    implementation(libs.kotlin.stdlib.jdk8)
 
     // Dependencias básicas de AndroidX
-    implementation("androidx.appcompat:appcompat:1.6.1")  // Para compatibilidad con versiones anteriores de Android
-    implementation("androidx.core:core-ktx:1.9.0")      // Extensiones de Kotlin para Android
+    implementation(libs.androidx.appcompat.v161)  // Para compatibilidad con versiones anteriores de Android
+    implementation(libs.androidx.core.ktx.v190)      // Extensiones de Kotlin para Android
 
     // Dependencia de Material Components
-    implementation("com.google.android.material:material:1.9.0")
+    implementation(libs.material)
 
     // Dependencias de Jetpack Compose
-    implementation("androidx.compose.ui:ui:1.4.3")
-    implementation("androidx.compose.material:material:1.4.3")
-    implementation("androidx.compose.ui:ui-tooling-preview:1.4.3")
-    implementation("androidx.navigation:navigation-compose:2.6.0")
+    implementation(libs.ui)
+    implementation(libs.androidx.material)
+    implementation(libs.ui.tooling.preview)
+    implementation(libs.androidx.navigation.compose)
 
     // Dependencia de Material3 para Compose
-    implementation("androidx.compose.material3:material3:1.0.0") // Usa la versión correcta de material3 para Compose
+    implementation(libs.material3)
+    implementation(libs.support.annotations) // Usa la versión correcta de material3 para Compose
 
     // Librerías de pruebas
-    testImplementation("junit:junit:4.13.2")             // Para pruebas unitarias
-    androidTestImplementation("androidx.test.ext:junit:1.1.5")  // Para pruebas de integración
-    androidTestImplementation("androidx.test.espresso:espresso-core:3.5.1")  // Para pruebas de UI
+    testImplementation(libs.junit)             // Para pruebas unitarias
+    androidTestImplementation(libs.androidx.junit)  // Para pruebas de integración
+    androidTestImplementation(libs.androidx.espresso.core)  // Para pruebas de UI
 }
