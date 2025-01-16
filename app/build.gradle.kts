@@ -31,9 +31,13 @@ android {
     }
 
     buildTypes {
+        getByName("debug") {
+            isDebuggable = true  // Habilita la depuración para el tipo "debug"
+        }
         getByName("release") {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            isDebuggable = false  // Deshabilita la depuración para el tipo "release"
         }
     }
 
@@ -53,7 +57,7 @@ dependencies {
 
     // Dependencias básicas de AndroidX
     implementation(libs.androidx.appcompat.v161)  // Para compatibilidad con versiones anteriores de Android
-    implementation(libs.androidx.core.ktx.v190)      // Extensiones de Kotlin para Android
+    implementation(libs.androidx.core.ktx.v190)  // Extensiones de Kotlin para Android
 
     // Dependencia de Material Components
     implementation(libs.material)
@@ -66,10 +70,23 @@ dependencies {
 
     // Dependencia de Material3 para Compose
     implementation(libs.material3)
-    implementation(libs.support.annotations) // Usa la versión correcta de material3 para Compose
+    implementation(libs.support.annotations)
+    implementation(libs.androidx.annotation)
+
+    // Dependencia del Maps SDK
+    implementation(libs.playServicesMaps)
+
+    // Retrofit para solicitudes HTTP
+    implementation("com.squareup.retrofit2:retrofit:2.9.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.9.0")
+
+    // Dependencia de OkHttp para Retrofit (si no la tienes)
+    implementation("com.squareup.okhttp3:okhttp:4.9.0")
+    implementation("com.squareup.okhttp3:logging-interceptor:4.9.0")
 
     // Librerías de pruebas
     testImplementation(libs.junit)             // Para pruebas unitarias
     androidTestImplementation(libs.androidx.junit)  // Para pruebas de integración
     androidTestImplementation(libs.androidx.espresso.core)  // Para pruebas de UI
+
 }

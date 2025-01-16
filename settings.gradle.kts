@@ -1,23 +1,19 @@
 pluginManagement {
     repositories {
-        google {
-            content {
-                includeGroupByRegex("com\\.android.*")
-                includeGroupByRegex("com\\.google.*")
-                includeGroupByRegex("androidx.*")
-            }
-        }
-        mavenCentral()
-        gradlePluginPortal()
-    }
-}
-dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    repositories {
-        google()
-        mavenCentral()
+        gradlePluginPortal()  // Repositorio para plugins de Gradle
+        google()  // Repositorio de Google
+        mavenCentral()  // Repositorio de Maven Central
     }
 }
 
-rootProject.name = "Ruta Movil"
+dependencyResolutionManagement {
+    repositories {
+        google()  // Repositorio de Google para dependencias de Android
+        mavenCentral()  // Repositorio de Maven Central
+    }
+}
+
+rootProject.name = "Ruta_Movil"
+
+// Incluye el módulo principal de la aplicación
 include(":app")

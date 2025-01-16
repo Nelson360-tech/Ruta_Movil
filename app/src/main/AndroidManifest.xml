@@ -2,11 +2,38 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.example.rutamovil">
 
-
+    <!-- Permisos para acceso a ubicación -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+    <!-- Permiso para usar la ubicación en segundo plano (Android 10 y superior) -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+
+    <!-- Permiso para acceso a la red (si estás usando Google Maps API u otros servicios en línea) -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Permisos para leer el estado del teléfono (necesario para algunas funcionalidades de mapas o GPS) -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- Permiso para acceder a la conexión Wi-Fi (necesario para obtener la ubicación aproximada) -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+
+    <!-- Permiso para el uso de almacenamiento (si necesitas leer o escribir archivos locales) -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+
+    <!-- Permiso para gestionar el estado del teléfono (llamadas, red, etc.) -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+
+    <!-- Permiso para usar servicios de GPS en dispositivos con hardware GPS -->
+    <uses-feature android:name="android.hardware.location.gps" android:required="true" />
+
+    <!-- Permiso para el acceso a las notificaciones (si necesitas enviar notificaciones al usuario) -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+
+    <!-- Permiso para obtener el estado del Bluetooth (si usas Bluetooth para la comunicación) -->
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
 
     <application
         android:allowBackup="true"
@@ -16,6 +43,12 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.RutaMovil">
         <!-- Actividad principal -->
+
+        <!-- Clave de API de Google Maps -->
+        <meta-data
+            android:name="com.google.android.geo.API_KEY"
+            android:value="AIzaSyBsQirXmSI3YUNNp4uB6XFNLYwI6lzg4g4"/>
+
         <activity
             android:name=".MainActivity"
             android:exported="true">
@@ -26,8 +59,6 @@
         </activity>
     </application>
 
-
 </manifest>
-
 
 
