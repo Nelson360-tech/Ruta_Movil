@@ -21,33 +21,14 @@ jobs:
           distribution: 'temurin'
           cache: gradle
 
+      - name: Grant execute permission
+        run: chmod +x gradlew
+
       - name: Verify Gradle wrapper
-        run: ./
-	  chmod +x gradlew
-          gradlew --version
+        run: ./gradlew --version
 
       - name: Check project structure
-        run: |
-          echo "✅ Project files:"
-          ls -la
-          echo "✅ App module:"
-          ls -la app/
-          echo "✅ Workflow file:"
-          cat .github/workflows/android.yml
-
-      - name: Validate build.gradle.kts syntax
-        run: |
-          echo "✅ Root build.gradle.kts exists:"
-          test -f build.gradle.kts && echo "OK" || echo "MISSING"
-          echo "✅ App build.gradle.kts exists:"
-          test -f app/build.gradle.kts && echo "OK" || echo "MISSING"
+        run: ls -la
 
       - name: Summary
-        run: |
-          echo "## ✅ CI/CD Configuration Verified" >> $GITHUB_STEP_SUMMARY
-          echo "- GitHub Actions workflow: ✅ Configured" >> $GITHUB_STEP_SUMMARY
-          echo "- JDK 17 setup: ✅ Working" >> $GITHUB_STEP_SUMMARY
-          echo "- Gradle wrapper: ✅ Valid" >> $GITHUB_STEP_SUMMARY
-          echo "- Project structure: ✅ Correct" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "> 📝 *Nota: El build completo requiere configuración adicional de API keys y Room KSP en CI*" >> $GITHUB_STEP_SUMMARY
+        run: echo "CI/CD Verified Successfully"
