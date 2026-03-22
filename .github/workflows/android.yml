@@ -22,7 +22,9 @@ jobs:
           cache: gradle
 
       - name: Verify Gradle wrapper
-        run: ./gradlew --version
+        run: ./
+	  chmod +x gradlew
+          gradlew --version
 
       - name: Check project structure
         run: |
