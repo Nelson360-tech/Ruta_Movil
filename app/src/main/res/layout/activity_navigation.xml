@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <!-- 1. Layout de consejos (arriba, encima del mapa) -->
+    <LinearLayout
+        android:id="@+id/layoutConsejo"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|right"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:padding="16dp"
+        android:layout_margin="60dp"
+        android:background="@android:color/transparent"
+        android:elevation="20dp">
+
+        <View
+            android:id="@+id/dotVerde"
+            android:layout_width="12dp"
+            android:layout_height="12dp"
+            android:background="@drawable/ic_green_dot"
+            android:layout_marginEnd="8dp"/>
+
+        <TextView
+            android:id="@+id/tvConsejo"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Sin incidencias"
+            android:textColor="#4CAF50"
+            android:textSize="14sp"/>
+
+    </LinearLayout>
+
+    <!-- 2. Mapa -->
+    <FrameLayout
+        android:id="@+id/mapContainer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- 3. Panel inferior con instrucciones -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:orientation="vertical"
+        android:padding="16dp"
+        android:background="@android:color/white">
+
+        <TextView
+            android:id="@+id/tvInstruction"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:padding="12dp"
+            android:background="@android:drawable/editbox_background"/>
+
+        <TextView
+            android:id="@+id/tvNextInstruction"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="14sp"
+            android:padding="8dp"
+            android:textColor="@android:color/darker_gray"/>
+
+        <Button
+            android:id="@+id/btnEndNavigation"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Finalizar navegación"/>
+
+    </LinearLayout>
+
+</FrameLayout>

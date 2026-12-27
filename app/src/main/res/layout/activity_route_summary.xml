@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Resumen de la ruta"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        android:layout_marginBottom="16dp" />
+
+    <!-- Layout de consejos -->
+    <LinearLayout
+        android:id="@+id/layoutConsejos"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:padding="16dp"
+        android:layout_marginBottom="16dp">
+
+        <View
+            android:id="@+id/dotVerde"
+            android:layout_width="12dp"
+            android:layout_height="12dp"
+            android:background="@drawable/ic_green_dot"
+            android:layout_marginEnd="8dp"/>
+
+        <TextView
+            android:id="@+id/tvConsejo"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Sin incidencias"
+            android:textColor="#4CAF50"
+            android:textSize="14sp"/>
+
+    </LinearLayout>
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Origen: "
+        android:id="@+id/tvOrigin"
+        android:layout_marginBottom="8dp" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Destino: "
+        android:id="@+id/tvDestination"
+        android:layout_marginBottom="16dp" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Instrucciones:"
+        android:textSize="16sp"
+        android:textStyle="bold"
+        android:layout_marginBottom="8dp" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:id="@+id/llSteps"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
+    </ScrollView>
+
+    <Button
+        android:id="@+id/btnStartNavigation"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Iniciar navegación"
+        android:layout_marginTop="16dp" />
+
+</LinearLayout>

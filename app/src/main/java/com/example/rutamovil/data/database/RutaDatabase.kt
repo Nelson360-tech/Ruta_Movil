@@ -1,20 +1,25 @@
-package com.example.rutamovil
+package com.example.rutamovil.data.database
 
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import android.content.Context
+import com.example.rutamovil.data.database.RutaCache
+import com.example.rutamovil.domain.model.Routine
 
 @Database(
     entities = [
         RutaFavorita::class,
         Recordatorio::class,
-        HistorialRuta::class   // ← NUEVA TABLA
+        HistorialRuta::class,
+        RutaCache::class,
+        Routine::class// ← NUEVA TABLA
     ],
-    version = 3  // ← IMPORTANTE: incrementar a 3
+    version = 6             //
 )
 abstract class RutaDatabase : RoomDatabase() {
     abstract fun rutaDao(): RutaDao
+    abstract fun routineDao(): RoutineDao
 
     companion object {
         @Volatile
@@ -25,9 +30,9 @@ abstract class RutaDatabase : RoomDatabase() {
                 val instance = Room.databaseBuilder(
                     context.applicationContext,
                     RutaDatabase::class.java,
-                    "rutas_database"
+                    "rutas_database_v2"
                 )
-                    .fallbackToDestructiveMigration()  // Para desarrollo
+                    .fallbackToDestructiveMigration()
                     .build()
                 INSTANCE = instance
                 instance

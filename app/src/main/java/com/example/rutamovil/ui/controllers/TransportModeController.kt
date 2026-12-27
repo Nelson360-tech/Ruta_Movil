@@ -1,8 +1,7 @@
-package com.example.rutamovil.ui
+package com.example.rutamovil.ui.controllers
 
 import android.widget.Button
 import androidx.core.content.ContextCompat
-import com.example.rutamovil.R
 
 class TransportModeController(
     private val btnDriving: Button,

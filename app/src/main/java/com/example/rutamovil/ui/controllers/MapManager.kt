@@ -1,10 +1,9 @@
-package com.example.rutamovil.ui
+package com.example.rutamovil.ui.controllers
 
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.model.LatLng
 import com.example.rutamovil.data.models.Route
 import com.example.rutamovil.ui.components.RouteDrawer
-import com.example.rutamovil.ui.controllers.MapController
 
 class MapManager(
     private val mapController: MapController,
@@ -13,7 +12,7 @@ class MapManager(
 
     fun initializeMap(googleMap: GoogleMap) {
         mapController.setTrafficEnabled(true)
-        mapController.configureUiSettings()
+        mapController.configureUiSettings(false)
     }
 
     fun updateLocations(origin: LatLng?, destination: LatLng?) {

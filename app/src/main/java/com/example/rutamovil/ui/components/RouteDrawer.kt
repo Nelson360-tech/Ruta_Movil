@@ -1,4 +1,4 @@
-package com.example.rutamovil.ui
+package com.example.rutamovil.ui.components
 
 import com.example.rutamovil.data.models.Route
 import com.example.rutamovil.ui.controllers.MapController

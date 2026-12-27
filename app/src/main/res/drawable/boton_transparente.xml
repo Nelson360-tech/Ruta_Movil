@@ -1,4 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Estado seleccionado (iluminado) -->
+    <item android:state_selected="true">
+        <shape android:shape="oval">
+            <solid android:color="#AAFFFFFF" />
+            <stroke android:width="2dp" android:color="#FF5722" />
+            <size android:width="48dp" android:height="48dp" />
+        </shape>
+    </item>
 
+    <!-- Estado normal (transparente) -->
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="#44000000" />
+            <size android:width="48dp" android:height="48dp" />
+        </shape>
+    </item>
 </selector>

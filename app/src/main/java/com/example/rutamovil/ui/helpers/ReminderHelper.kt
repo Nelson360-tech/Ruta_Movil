@@ -1,4 +1,35 @@
 package com.example.rutamovil.ui.helpers
 
-class ReminderHelper {
+import android.widget.Toast
+import com.example.rutamovil.viewmodel.ReminderViewModel
+import com.example.rutamovil.usecases.route.CalculateDurationUseCase
+import com.google.android.gms.maps.model.LatLng
+import java.util.Calendar
+
+class ReminderHelper(
+    private val calculateDurationUseCase: CalculateDurationUseCase,
+    private val reminderViewModel: ReminderViewModel
+) {
+    fun schedule(
+        origin: LatLng,
+        destination: LatLng,
+        originName: String,
+        destinationName: String,
+        mode: String,
+        horaDeseada: Calendar,
+        context: android.content.Context
+    ) {
+        calculateDurationUseCase(origin, destination, mode) { duracionMinutos ->
+            if (duracionMinutos == null) {
+                Toast.makeText(context, "No se pudo calcular la duración", Toast.LENGTH_SHORT).show()
+                return@calculateDurationUseCase
+            }
+
+            reminderViewModel.scheduleReminder(
+                origin, destination,
+                originName, destinationName,
+                mode, horaDeseada, duracionMinutos
+            )
+        }
+    }
 }

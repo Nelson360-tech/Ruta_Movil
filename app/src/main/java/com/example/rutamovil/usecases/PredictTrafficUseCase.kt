@@ -1,4 +1,4 @@
-package com.example.rutamovil.domain.model.usecases
+package com.example.rutamovil.usecases
 
 import com.example.rutamovil.repository.RouteRepository
 

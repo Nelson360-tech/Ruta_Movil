@@ -1,4 +1,4 @@
-package com.example.rutamovil.domain.model.usecases.route
+package com.example.rutamovil.usecases.route
 
 import com.example.rutamovil.data.database.HistorialRuta
 import com.example.rutamovil.data.database.RutaDao

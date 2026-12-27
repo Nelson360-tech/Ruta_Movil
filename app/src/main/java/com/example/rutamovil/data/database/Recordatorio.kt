@@ -1,4 +1,4 @@
-package com.example.rutamovil
+package com.example.rutamovil.data.database
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey

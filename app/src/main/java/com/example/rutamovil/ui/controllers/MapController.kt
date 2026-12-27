@@ -1,4 +1,4 @@
-package com.example.rutamovil.ui
+package com.example.rutamovil.ui.controllers
 
 import com.google.android.gms.maps.GoogleMap
 import com.google.android.gms.maps.model.LatLng
@@ -34,9 +34,13 @@ class MapController(private val googleMap: GoogleMap) {
         googleMap.setTrafficEnabled(enabled)
     }
 
-    fun configureUiSettings() {
+    @android.annotation.SuppressLint("MissingPermission")
+    fun configureUiSettings(hasLocationPermission: Boolean) {
         googleMap.uiSettings.isZoomControlsEnabled = true
         googleMap.uiSettings.isCompassEnabled = true
         googleMap.uiSettings.isMyLocationButtonEnabled = true
+        if (hasLocationPermission) {
+            googleMap.isMyLocationEnabled = true
+        }
     }
 }

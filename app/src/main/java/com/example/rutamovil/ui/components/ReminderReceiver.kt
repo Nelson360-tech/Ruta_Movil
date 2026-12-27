@@ -1,4 +1,4 @@
-package com.example.rutamovil.ui
+package com.example.rutamovil.ui.components
 
 import android.app.NotificationChannel
 import android.app.NotificationManager

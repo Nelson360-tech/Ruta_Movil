@@ -1,4 +1,4 @@
-package com.example.rutamovil.domain.model.usecases.route
+package com.example.rutamovil.usecases.route
 
 import android.location.Geocoder
 import com.google.android.gms.maps.model.LatLng

@@ -1,4 +1,4 @@
-package com.example.rutamovil.domain.model.usecases.reminders
+package com.example.rutamovil.usecases.reminders
 
 import android.app.AlarmManager
 import android.app.PendingIntent

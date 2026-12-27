@@ -1,4 +1,4 @@
-package com.example.rutamovil.domain.model.usecases.Favorites
+package com.example.rutamovil.usecases.Favorites
 
 import com.example.rutamovil.data.database.RutaDao
 import com.example.rutamovil.data.database.RutaFavorita

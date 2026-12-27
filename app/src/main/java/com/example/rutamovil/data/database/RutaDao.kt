@@ -1,10 +1,12 @@
-package com.example.rutamovil
+package com.example.rutamovil.data.database
 
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
 import androidx.room.Delete
 import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
 
 @Dao
 interface RutaDao {
@@ -48,6 +50,13 @@ interface RutaDao {
     @Query("SELECT * FROM historial_rutas ORDER BY timestamp DESC LIMIT 10")
     suspend fun obtenerHistorialReciente(): List<HistorialRuta>
 
+    @Query("SELECT * FROM historial_rutas ORDER BY timestamp DESC")
+    suspend fun getAllHistorial(): List<HistorialRuta>
+
+    // 🟢 NUEVO: FLOW PARA HISTORIAL RECIENTE
+    @Query("SELECT * FROM historial_rutas ORDER BY timestamp DESC LIMIT 10")
+    fun obtenerHistorialRecienteFlow(): Flow<List<HistorialRuta>>
+
     @Query("""
         SELECT * FROM historial_rutas 
         WHERE horaDelDia = :hora AND diaSemana = :dia
@@ -56,4 +65,53 @@ interface RutaDao {
         LIMIT 1
     """)
     suspend fun obtenerRutaMasFrecuente(hora: Int, dia: Int): HistorialRuta?
+
+    // ===== CACHÉ DE RUTAS =====
+    @Insert
+    suspend fun insertarCache(cache: RutaCache)
+
+    @Query("""
+    SELECT * FROM cache_rutas 
+    WHERE origenLat = :origenLat 
+    AND origenLng = :origenLng 
+    AND destinoLat = :destinoLat 
+    AND destinoLng = :destinoLng 
+    AND modoTransporte = :modo
+    ORDER BY timestamp DESC 
+    LIMIT 1
+""")
+    suspend fun obtenerCache(
+        origenLat: Double,
+        origenLng: Double,
+        destinoLat: Double,
+        destinoLng: Double,
+        modo: String
+    ): RutaCache?
+
+    @Query("DELETE FROM cache_rutas WHERE timestamp < :tiempoLimite")
+    suspend fun limpiarCacheViejo(tiempoLimite: Long)
+
+    // ===== ESTADÍSTICAS PARA PREDICCIÓN DE TRÁFICO =====
+    data class EstadisticaRuta(
+        val mediaDuracion: Double,
+        val muestras: Int
+    )
+
+    @Query("""
+    SELECT AVG(duracionMinutos) as mediaDuracion, COUNT(*) as muestras
+    FROM historial_rutas 
+    WHERE origenLat = :origenLat 
+    AND destinoLat = :destinoLat
+    AND horaDelDia BETWEEN :hora - 1 AND :hora + 1
+    AND diaSemana = :diaSemana
+    AND modoTransporte = :modo
+    GROUP BY origenLat, destinoLat
+""")
+    suspend fun obtenerEstadisticasRuta(
+        origenLat: Double,
+        destinoLat: Double,
+        hora: Int,
+        diaSemana: Int,
+        modo: String
+    ): EstadisticaRuta?
 }

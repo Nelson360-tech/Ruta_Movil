@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Preferencias de navegación"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        android:layout_marginBottom="24dp"/>
+
+    <Switch
+        android:id="@+id/switchEvitarTrafico"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Evitar tráfico aunque tarde más"
+        android:layout_marginBottom="16dp"/>
+
+    <Switch
+        android:id="@+id/switchPreferirAutopistas"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Preferir autopistas"
+        android:layout_marginBottom="24dp"/>
+
+    <Switch
+        android:id="@+id/switchEvitarEventos"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Evitar zonas con eventos"
+        android:layout_marginBottom="16dp" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Modo de transporte preferido"
+        android:textSize="16sp"
+        android:textStyle="bold"
+        android:layout_marginBottom="12dp"/>
+
+    <RadioGroup
+        android:id="@+id/radioGroupModo"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <RadioButton
+            android:id="@+id/radioDriving"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Coche"/>
+
+        <RadioButton
+            android:id="@+id/radioWalking"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Andando"/>
+
+        <RadioButton
+            android:id="@+id/radioBicycling"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Bicicleta"/>
+
+        <RadioButton
+            android:id="@+id/radioTransit"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Transporte público"/>
+    </RadioGroup>
+
+</LinearLayout>

@@ -1,4 +1,4 @@
-package com.example.rutamovil.domain.model.usecases.route
+package com.example.rutamovil.usecases.route
 
 import com.google.android.gms.maps.model.LatLng
 import okhttp3.OkHttpClient
