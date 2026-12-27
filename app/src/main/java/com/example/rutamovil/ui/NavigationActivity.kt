@@ -187,7 +187,7 @@ class NavigationActivity : AppCompatActivity() {
                         abrirFormularioConsejo()
                     }
                     .setNegativeButton("No, gracias") { _, _ ->
-                        finish()
+                        volverAlInicio()
                     }
                     .show()
             }
@@ -385,7 +385,14 @@ class NavigationActivity : AppCompatActivity() {
             }
             .show()
     }
-
+    private fun volverAlInicio() {
+        val intent = android.content.Intent(this, MainActivity::class.java).apply {
+            flags = android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        startActivity(intent)
+        finish()
+    }
     override fun onDestroy() {
         textToSpeech.stop()
         textToSpeech.shutdown()

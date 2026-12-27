@@ -1,10 +1,5 @@
 package com.example.rutamovil.ui
 
-// IMPORTS PARA PLACES SDK
-
-// IMPORTS PARA ROOM DATABASE
-
-// 🟢 NUEVOS IMPORTS
 import android.Manifest
 import android.app.AlertDialog
 import android.content.Intent
@@ -12,8 +7,8 @@ import android.content.pm.PackageManager
 import android.location.Geocoder
 import android.os.Bundle
 import android.util.Log
+import android.view.View
 import android.widget.Button
-import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
@@ -21,17 +16,12 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
-import androidx.room.Room
 import androidx.work.*
 import com.example.rutamovil.R
-import com.example.rutamovil.data.api.GoogleMapsApi
 import com.example.rutamovil.data.database.RutaDao
-import com.example.rutamovil.data.database.RutaDatabase
-import com.example.rutamovil.data.mapper.LocationUiMapper
-import com.example.rutamovil.data.provider.GoogleMapsRouteProvider
+import com.example.rutamovil.data.models.Consejo
 import com.example.rutamovil.data.repository.FavoritesRepository
 import com.example.rutamovil.domain.usecase.favorites.SaveFavoriteUseCase
-import com.example.rutamovil.repository.HistoryRepository
 import com.example.rutamovil.repository.ReminderRepository
 import com.example.rutamovil.repository.RouteRepository
 import com.example.rutamovil.repository.SupabaseRepository
@@ -45,12 +35,9 @@ import com.example.rutamovil.ui.helpers.LocationHelper
 import com.example.rutamovil.ui.helpers.PermissionHelper
 import com.example.rutamovil.ui.helpers.ReminderHelper
 import com.example.rutamovil.usecases.Favorites.GetFavoriteRoutesUseCase
-import com.example.rutamovil.usecases.PredictTrafficUseCase
 import com.example.rutamovil.usecases.reminders.ScheduleReminderUseCase
 import com.example.rutamovil.usecases.route.CalculateDurationUseCase
-import com.example.rutamovil.usecases.route.CalculateRouteUseCase
 import com.example.rutamovil.usecases.route.GetAddressFromLatLngUseCase
-import com.example.rutamovil.usecases.route.SaveRouteHistoryUseCase
 import com.example.rutamovil.usecases.share.ShareUseCase
 import com.example.rutamovil.viewmodel.FavoritesViewModel
 import com.example.rutamovil.viewmodel.HistoryViewModel
@@ -64,18 +51,22 @@ import com.google.android.gms.maps.OnMapReadyCallback
 import com.google.android.gms.maps.SupportMapFragment
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.libraries.places.api.Places
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.*
 import java.util.Calendar
 import java.util.Locale
 import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import android.view.View
-import com.example.rutamovil.data.models.Consejo
-import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : FragmentActivity(), OnMapReadyCallback {
+
+    // Hilt entrega estas dependencias
+    @Inject lateinit var rutaDao: RutaDao
+    @Inject lateinit var routeRepository: RouteRepository
+    @Inject lateinit var supabaseRepository: SupabaseRepository
+    @Inject lateinit var favoritesRepository: FavoritesRepository
+    @Inject lateinit var reminderRepository: ReminderRepository
 
     private lateinit var mMap: GoogleMap
     private lateinit var fusedLocationClient: FusedLocationProviderClient
@@ -93,14 +84,6 @@ class MainActivity : FragmentActivity(), OnMapReadyCallback {
 
     // Variable para el modo de transporte
     private var currentMode: String = "driving"  // Por defecto: coche
-
-    // Para la base de datos de rutas favoritas
-    private lateinit var rutaDatabase: RutaDatabase
-    private lateinit var rutaDao: RutaDao
-
-    // 🟢 NUEVAS VARIABLES
-    private lateinit var routeRepository: RouteRepository
-    private lateinit var googleMapsApi: GoogleMapsApi
 
     private lateinit var mapController: MapController
     private lateinit var routeDrawer: RouteDrawer
@@ -120,22 +103,20 @@ class MainActivity : FragmentActivity(), OnMapReadyCallback {
     private lateinit var favoriteDialogHelper: FavoriteDialogHelper
     private lateinit var reminderHelper: ReminderHelper
     private var googleMap: GoogleMap? = null
-    private lateinit var supabaseRepository: SupabaseRepository
-    private lateinit var dotVerde: android.view.View
+    private lateinit var dotVerde: View
     private var refreshJob: Job? = null
     private lateinit var tvConsejo: TextView
     private var destName: String = ""
-
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
         dotVerde = findViewById(R.id.dotVerde)
-
-        tvConsejo = findViewById<TextView>(R.id.tvConsejo)
+        tvConsejo = findViewById(R.id.tvConsejo)
 
         permissionHelper = PermissionHelper(this)
+        shareUseCase = ShareUseCase(this)
 
         // Solicitar permiso de notificaciones (Android 13+)
         permissionHelper.checkNotificationPermission(NOTIFICATION_PERMISSION_REQUEST_CODE) {
@@ -150,16 +131,7 @@ class MainActivity : FragmentActivity(), OnMapReadyCallback {
             )
         }
 
-        // 2. INICIALIZAR BASE DE DATOS
-        rutaDatabase = Room.databaseBuilder(
-            applicationContext,
-            RutaDatabase::class.java,
-            "rutas_database"
-        ).build()
-        rutaDao = rutaDatabase.rutaDao()
-
-
-        // 🟢 PROGRAMAR WORKER PARA DETECTAR RUTINAS
+        // PROGRAMAR WORKER PARA DETECTAR RUTINAS
         val constraints = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
@@ -176,72 +148,32 @@ class MainActivity : FragmentActivity(), OnMapReadyCallback {
             workRequest
         )
 
-
-        // Inicializar API y Repositorio
-        googleMapsApi = GoogleMapsApi()
-        val routineDao = rutaDatabase.routineDao()
-        val routeProvider = GoogleMapsRouteProvider(googleMapsApi)
-        routeRepository = RouteRepository(routeProvider, googleMapsApi, rutaDao, routineDao)
-
-        supabaseRepository = SupabaseRepository()
         // Controlador de autocompletado
         autocompleteController =
             AutocompleteController(this, supportFragmentManager) { latLng, name, isOrigin ->
                 if (isOrigin) {
                     originLatLng = latLng
-                    originNameText = name        // ← añadir
+                    originNameText = name
                 } else {
                     destinationLatLng = latLng
-                    destinationNameText = name   // ← añadir
+                    destinationNameText = name
                 }
                 mapManager.updateLocations(originLatLng, destinationLatLng)
             }
-        // Crear HistoryRepository
-        val historyRepository = HistoryRepository(rutaDao)
 
-        // Crear Use Cases
-        val calculateRouteUseCase = CalculateRouteUseCase(routeRepository)
-        val predictTrafficUseCase = PredictTrafficUseCase(routeRepository)
-        val saveRouteHistoryUseCase = SaveRouteHistoryUseCase(historyRepository)  // ← AHORA SÍ
+        // Use cases
         getAddressFromLatLngUseCase = GetAddressFromLatLngUseCase(Geocoder(this))
         calculateDurationUseCase = CalculateDurationUseCase()
 
-        // Nuevo repositorio y use case para favoritos
-        val favoritesRepository = FavoritesRepository(rutaDao)
+        // Favoritos
         saveFavoriteUseCase = SaveFavoriteUseCase(favoritesRepository)
-
-        // Helper para diálogo de favoritos
         favoriteDialogHelper = FavoriteDialogHelper(this, saveFavoriteUseCase)
 
-        // Nuevo use case para geocoding
-        getAddressFromLatLngUseCase = GetAddressFromLatLngUseCase(Geocoder(this))
-
-        // Nuevo use case para duración
-        calculateDurationUseCase = CalculateDurationUseCase()
-
-
-        val locationMapper = LocationUiMapper()
-
-        // Crear ViewModel con factory
-        val factory = object : ViewModelProvider.Factory {
-            override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                if (modelClass.isAssignableFrom(RouteViewModel::class.java)) {
-                    @Suppress("UNCHECKED_CAST")
-                    return RouteViewModel(
-                        calculateRouteUseCase,
-                        predictTrafficUseCase,
-                        saveRouteHistoryUseCase,
-                        locationMapper
-                    ) as T
-                }
-                throw IllegalArgumentException("Unknown ViewModel class")
-            }
-        }
+        // RouteViewModel lo crea Hilt (@HiltViewModel)
         routeViewModel = ViewModelProvider(this)[RouteViewModel::class.java]
-        // Crear Use Case de favoritos
-        val getFavoriteRoutesUseCase = GetFavoriteRoutesUseCase(rutaDao)
 
         // Crear FavoritesViewModel
+        val getFavoriteRoutesUseCase = GetFavoriteRoutesUseCase(rutaDao)
         val favoritesFactory = object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 if (modelClass.isAssignableFrom(FavoritesViewModel::class.java)) {
@@ -278,15 +210,13 @@ class MainActivity : FragmentActivity(), OnMapReadyCallback {
                 .show()
         }
 
-        val reminderRepository = ReminderRepository(rutaDao)
+        // Recordatorios
         val scheduleReminderUseCase = ScheduleReminderUseCase(reminderRepository, this)
-
-        // Crear ReminderViewModel
         val reminderFactory = object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 if (modelClass.isAssignableFrom(ReminderViewModel::class.java)) {
                     @Suppress("UNCHECKED_CAST")
-                    return ReminderViewModel(scheduleReminderUseCase) as T  // ← SIN rutaDao
+                    return ReminderViewModel(scheduleReminderUseCase) as T
                 }
                 throw IllegalArgumentException("Unknown ViewModel class")
             }
@@ -297,7 +227,6 @@ class MainActivity : FragmentActivity(), OnMapReadyCallback {
         routeViewModel.routeResult.observe(this) { route ->
             route?.let {
                 destName = it.destinationName
-                // Dentro de route?.let { }, después de obtener la ruta
                 lifecycleScope.launch {
                     val consejos = supabaseRepository.obtenerConsejos(it.destinationName)
                     actualizarUIConsejos(consejos, tvConsejo, dotVerde)
@@ -308,10 +237,8 @@ class MainActivity : FragmentActivity(), OnMapReadyCallback {
 
                 val intent = Intent(this, RouteSummaryActivity::class.java)
 
-                // Datos básicos
                 Log.e("DESTINO_MAIN", "Nombre destino: ${it.destinationName}")
-                Log.e("DESTINO_MAIN", "Nombre destino: ${it.destinationName}")
-                Log.e("DESTINO_MAIN", "Origin name: ${it.originName}")  // ← añade esta línea
+                Log.e("DESTINO_MAIN", "Origin name: ${it.originName}")
 
                 intent.putExtra("origin_lat", it.origin.latitude)
                 intent.putExtra("origin_lng", it.origin.longitude)
@@ -395,7 +322,7 @@ class MainActivity : FragmentActivity(), OnMapReadyCallback {
         }
         historyViewModel = ViewModelProvider(this, historyFactory)[HistoryViewModel::class.java]
 
-// Observar historial
+        // Observar historial
         historyViewModel.history.observe(this) { historial ->
             if (historial.isEmpty()) {
                 Toast.makeText(this, "📭 No hay rutas en el historial", Toast.LENGTH_SHORT).show()
@@ -483,7 +410,7 @@ class MainActivity : FragmentActivity(), OnMapReadyCallback {
             }
         }
 
-        // 10. Botón ver historial (ahora con detección de patrones)
+        // 10. Botón ver historial (con detección de patrones)
         findViewById<Button>(R.id.btnVerHistorial).setOnClickListener {
             GlobalScope.launch(Dispatchers.IO) {
                 val horaActual = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
@@ -494,29 +421,24 @@ class MainActivity : FragmentActivity(), OnMapReadyCallback {
 
                 withContext(Dispatchers.Main) {
                     if (rutaSugerida != null) {
-                        // Mostrar sugerencia
                         AlertDialog.Builder(this@MainActivity)
                             .setTitle("✨ Ruta frecuente detectada")
                             .setMessage("¿Quieres ir a ${rutaSugerida.destinoNombre}?")
                             .setPositiveButton("Sí, cargar ruta") { _, _ ->
-                                // Cargar la ruta sugerida
                                 originLatLng = LatLng(rutaSugerida.origenLat, rutaSugerida.origenLng)
                                 destinationLatLng = LatLng(rutaSugerida.destinoLat, rutaSugerida.destinoLng)
                                 currentMode = rutaSugerida.modoTransporte
-
-                                // Resaltar botón de modo
 
                                 transportModeController.selectMode(currentMode)
 
                                 mapManager.updateLocations(originLatLng, destinationLatLng)
                                 calculateRoute()
                             }
-                            .setNegativeButton("Ver historial", { _, _ ->
+                            .setNegativeButton("Ver historial") { _, _ ->
                                 mostrarHistorialCompleto()
-                            })
+                            }
                             .show()
                     } else {
-                        // No hay patrón, mostrar historial normal
                         mostrarHistorialCompleto()
                     }
                 }
@@ -525,6 +447,7 @@ class MainActivity : FragmentActivity(), OnMapReadyCallback {
         findViewById<Button>(R.id.btnSettings).setOnClickListener {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
+
         // Inicializar cliente de ubicación
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
 
@@ -532,9 +455,11 @@ class MainActivity : FragmentActivity(), OnMapReadyCallback {
             context = this,
             fusedLocationClient = fusedLocationClient,
             onLocationResult = { latLng ->
-                android.util.Log.e("UBICACION", "Ubicación recibida: $latLng")
+                Log.e("UBICACION", "Ubicación recibida: $latLng")
                 originLatLng = latLng
-                googleMap?.animateCamera(com.google.android.gms.maps.CameraUpdateFactory.newLatLngZoom(latLng, 15f))
+                googleMap?.animateCamera(
+                    com.google.android.gms.maps.CameraUpdateFactory.newLatLngZoom(latLng, 15f)
+                )
                 if (::mapManager.isInitialized) {
                     mapManager.updateLocations(originLatLng, destinationLatLng)
                 } else {
@@ -556,6 +481,7 @@ class MainActivity : FragmentActivity(), OnMapReadyCallback {
         permissionHelper.checkLocationPermission(LOCATION_PERMISSION_REQUEST_CODE) {
             locationHelper.getLastLocation()
         }
+
         // Inicializa el mapa
         val mapFragment =
             supportFragmentManager.findFragmentById(R.id.mapContainer) as? SupportMapFragment
@@ -568,13 +494,8 @@ class MainActivity : FragmentActivity(), OnMapReadyCallback {
         } else {
             mapFragment.getMapAsync(this)
         }
-
-        // Solicitar permisos de ubicación
-        permissionHelper.checkLocationPermission(LOCATION_PERMISSION_REQUEST_CODE) {
-            locationHelper.getLastLocation()
-        }
-
     }
+
     private fun mostrarRutasFavoritas() {
         favoritesViewModel.loadFavorites()
     }
@@ -593,6 +514,7 @@ class MainActivity : FragmentActivity(), OnMapReadyCallback {
             onNotificationGranted = { /* Opcional */ }
         )
     }
+
     override fun onStart() {
         super.onStart()
         iniciarRefreshConsejos()
@@ -611,7 +533,9 @@ class MainActivity : FragmentActivity(), OnMapReadyCallback {
         routeDrawer = RouteDrawer(mapController)
         mapManager = MapManager(mapController, routeDrawer)
 
-        val hasPermission = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val hasPermission = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
         mapController.configureUiSettings(hasPermission)
         mapController.setTrafficEnabled(true)
 
@@ -631,7 +555,7 @@ class MainActivity : FragmentActivity(), OnMapReadyCallback {
     }
 
     private fun iniciarRefreshConsejos() {
-        refreshJob?.cancel()  // Cancelar anterior si existe
+        refreshJob?.cancel()
         refreshJob = lifecycleScope.launch {
             while (true) {
                 delay(30000)
@@ -642,24 +566,19 @@ class MainActivity : FragmentActivity(), OnMapReadyCallback {
     }
 
     private fun actualizarUIConsejos(consejos: List<Consejo>, tvConsejo: TextView, dotVerde: View) {
-
         if (consejos.isEmpty()) {
             tvConsejo.text = "Sin incidencias"
             tvConsejo.setTextColor(ContextCompat.getColor(this@MainActivity, R.color.green))
-            dotVerde.setBackgroundResource(R.drawable.ic_green_dot)  // ← Círculo verde (oval)
-
+            dotVerde.setBackgroundResource(R.drawable.ic_green_dot)
         } else {
-            Log.e("DOT", "consejos.size = ${consejos.size}, cambiando a azul")
             tvConsejo.text = "💡 ${consejos[0].texto}"
-            tvConsejo. setTextColor(ContextCompat.getColor(this@MainActivity, R.color.blue))
-            dotVerde.setBackgroundResource(R.drawable.ic_blue_dot)  // ← Círculo azul (oval)
-            Log.e("DOT", "background aplicado: ${dotVerde.background}")
+            tvConsejo.setTextColor(ContextCompat.getColor(this@MainActivity, R.color.blue))
+            dotVerde.setBackgroundResource(R.drawable.ic_blue_dot)
         }
-
     }
 
     private fun calculateRoute() {
-        android.util.Log.e("CALCULAR", "originLatLng: $originLatLng, destinationLatLng: $destinationLatLng")
+        Log.e("CALCULAR", "originLatLng: $originLatLng, destinationLatLng: $destinationLatLng")
         if (originLatLng == null) {
             Toast.makeText(this, "Obteniendo tu ubicación...", Toast.LENGTH_SHORT).show()
             return
@@ -674,7 +593,7 @@ class MainActivity : FragmentActivity(), OnMapReadyCallback {
         routeViewModel.calculateRoute(
             originLatLng!!,
             destinationLatLng!!,
-            originNameText, // ← el texto que escribió el usuario para origen
+            originNameText,
             destinationNameText,
             currentMode
         )
@@ -731,11 +650,11 @@ class MainActivity : FragmentActivity(), OnMapReadyCallback {
             "${latLng.latitude}, ${latLng.longitude}"
         }
     }
+
     override fun onStop() {
         super.onStop()
         if (::locationHelper.isInitialized) {
             locationHelper.stopLocationUpdates()
         }
     }
-
 }
