@@ -62,7 +62,11 @@ class GoogleMapsApi {
             .addHeader("X-Android-Cert", "38193F636375A25F42B2459FECD314B6C0019F33")
             .addHeader(
                 "X-Goog-FieldMask",
-                "routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline,routes.legs.steps.navigationInstruction,routes.legs.steps.distanceMeters,routes.legs.steps.staticDuration,routes.legs.steps.startLocation,routes.legs.steps.endLocation"
+                "routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline," +
+                        "routes.legs.steps.navigationInstruction,routes.legs.steps.distanceMeters," +
+                        "routes.legs.steps.staticDuration,routes.legs.steps.startLocation," +
+                        "routes.legs.steps.endLocation,routes.legs.steps.travelMode," +
+                        "routes.legs.steps.transitDetails,routes.travelAdvisory.speedReadingIntervals"
             )
             .post(bodyJson.toRequestBody("application/json".toMediaType()))
             .build()

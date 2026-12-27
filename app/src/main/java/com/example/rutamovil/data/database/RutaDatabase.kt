@@ -13,13 +13,15 @@ import com.example.rutamovil.domain.model.Routine
         Recordatorio::class,
         HistorialRuta::class,
         RutaCache::class,
-        Routine::class// ← NUEVA TABLA
+        Routine::class,
+        IncidenciaEntity::class // ← NUEVA TABLA
     ],
-    version = 6             //
+    version = 7 // ← subida de versión
 )
 abstract class RutaDatabase : RoomDatabase() {
     abstract fun rutaDao(): RutaDao
     abstract fun routineDao(): RoutineDao
+    abstract fun incidenciaDao(): IncidenciaDao // ← NUEVO DAO
 
     companion object {
         @Volatile

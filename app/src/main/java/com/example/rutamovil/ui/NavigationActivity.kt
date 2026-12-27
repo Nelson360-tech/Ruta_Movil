@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.appcompat.app.AppCompatActivity
 import com.example.rutamovil.R
 import com.google.android.gms.maps.SupportMapFragment
+import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.MarkerOptions
 import com.google.android.gms.maps.model.PolylineOptions
@@ -21,6 +22,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import android.view.View
 import com.example.rutamovil.data.models.Consejo
+import com.example.rutamovil.data.IncidenciaDgt
+import com.example.rutamovil.data.api.DgtIncidenciasApi
 
 class NavigationActivity : AppCompatActivity() {
 
@@ -44,13 +47,19 @@ class NavigationActivity : AppCompatActivity() {
     private var refreshJob: Job? = null
     private lateinit var tvConsejo: TextView
     private var destName: String = ""
+    private var lastRouteCheck = 0L
+
+    // Incidencias DGT
+    private lateinit var dgtIncidenciasApi: DgtIncidenciasApi
+    private var incidenciasDgt: List<IncidenciaDgt> = emptyList()
+    private val marcadoresIncidencias = mutableListOf<com.google.android.gms.maps.model.Marker>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         try {
             super.onCreate(savedInstanceState)
 
             setContentView(R.layout.activity_navigation)
-            dotVerde = findViewById(R.id.dotVerde)  // ← ← ← FALTA ESTA LÍNEA
+            dotVerde = findViewById(R.id.dotVerde)
 
             sharedPrefs = getSharedPreferences("user_prefs", MODE_PRIVATE)
 
@@ -76,11 +85,9 @@ class NavigationActivity : AppCompatActivity() {
                     } else {
                         android.util.Log.e("VOZ", "✅ Español disponible")
                     }
-                } else {
                 }
             }
 
-            // Recibir datos sueltos
             val originLat = intent.getDoubleExtra("origin_lat", 0.0)
             val originLng = intent.getDoubleExtra("origin_lng", 0.0)
             val destLat = intent.getDoubleExtra("dest_lat", 0.0)
@@ -93,12 +100,11 @@ class NavigationActivity : AppCompatActivity() {
             destinationLatLng = LatLng(destLat, destLng)
             currentMode = intent.getStringExtra("mode") ?: "driving"
             supabaseRepository = SupabaseRepository()
-
+            val db = com.example.rutamovil.data.database.RutaDatabase.getInstance(this)
+            dgtIncidenciasApi = DgtIncidenciasApi(db.incidenciaDao(), applicationContext)
             val layoutConsejos = findViewById<LinearLayout>(R.id.layoutConsejo)
             tvConsejo = findViewById<TextView>(R.id.tvConsejo)
 
-
-            // Consultar consejos
             lifecycleScope.launch {
                 val consejos = supabaseRepository.obtenerConsejos(destName)
                 actualizarUIConsejos(consejos, tvConsejo, dotVerde)
@@ -117,6 +123,7 @@ class NavigationActivity : AppCompatActivity() {
 
             weatherRepository = com.example.rutamovil.repository.WeatherRepository()
 
+
             @Suppress("UNCHECKED_CAST")
             steps = intent.getSerializableExtra("steps") as? ArrayList<HashMap<String, Any>>
                 ?: arrayListOf()
@@ -133,7 +140,6 @@ class NavigationActivity : AppCompatActivity() {
             val destLatLng = LatLng(destLat, destLng)
             android.util.Log.e("NAV", "Paso 12: LatLng creados")
 
-            // Configurar mapa
             val mapFragment = SupportMapFragment()
             supportFragmentManager.beginTransaction()
                 .replace(R.id.mapContainer, mapFragment)
@@ -157,7 +163,6 @@ class NavigationActivity : AppCompatActivity() {
                     )
                 )
 
-                // Activar punto azul (dentro del bloque)
                 if (androidx.core.content.ContextCompat.checkSelfPermission(
                         this,
                         android.Manifest.permission.ACCESS_FINE_LOCATION
@@ -165,10 +170,17 @@ class NavigationActivity : AppCompatActivity() {
                 ) {
                     googleMap.isMyLocationEnabled = true
                 }
+
+                // Descargar y pintar incidencias DGT
+                lifecycleScope.launch {
+                    val incidencias = dgtIncidenciasApi.descargarIncidencias()
+                    incidenciasDgt = incidencias
+                    android.util.Log.e("DGT", "Incidencias DGT cargadas: ${incidencias.size}")
+                    pintarIncidenciasEnMapa(incidencias)
+                    comprobarIncidenciasEnRuta(polyline, incidencias)
+                }
             }
 
-
-            // Mostrar instrucciones
             if (steps.isNotEmpty()) {
                 findViewById<android.widget.TextView>(R.id.tvInstruction).text =
                     steps[0]["instruction"] as? String ?: ""
@@ -192,10 +204,8 @@ class NavigationActivity : AppCompatActivity() {
                     .show()
             }
 
-            // Solicitar permisos y empezar a seguir ubicación
             checkLocationPermission()
             android.util.Log.e("NAV", "Paso 16: checkLocationPermission")
-
 
         } catch (e: Exception) {
             android.util.Log.e("NAV", "Error: ${e.message}", e)
@@ -203,16 +213,54 @@ class NavigationActivity : AppCompatActivity() {
         }
     }
 
+    private fun pintarIncidenciasEnMapa(incidencias: List<IncidenciaDgt>) {
+        val map = googleMap ?: return
+
+        marcadoresIncidencias.forEach { it.remove() }
+        marcadoresIncidencias.clear()
+
+        incidencias.forEach { inc ->
+            val marker = map.addMarker(
+                MarkerOptions()
+                    .position(inc.location)
+                    .title("Incidencia DGT")
+                    .snippet("${inc.carretera} km ${inc.km} - ${inc.causa}")
+                    .icon(BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_ORANGE))
+            )
+            marker?.let { marcadoresIncidencias.add(it) }
+        }
+    }
+
+    private fun comprobarIncidenciasEnRuta(ruta: List<LatLng>, incidencias: List<IncidenciaDgt>) {
+        val cercanas = incidencias.filter { inc ->
+            ruta.any { punto ->
+                val results = FloatArray(1)
+                android.location.Location.distanceBetween(
+                    inc.latitud, inc.longitud,
+                    punto.latitude, punto.longitude,
+                    results
+                )
+                results[0] <= 2000f
+            }
+        }
+
+        if (cercanas.isNotEmpty()) {
+            val mensaje = "⚠️ ${cercanas.size} incidencia(s) en tu ruta: " +
+                    cercanas.take(3).joinToString { "${it.carretera} km ${it.km} (${it.causa})" }
+            Toast.makeText(this@NavigationActivity, mensaje, Toast.LENGTH_LONG).show()
+            speakInstruction("Atención: hay incidencias en tu ruta")
+        }
+    }
+
     private fun actualizarUIConsejos(consejos: List<Consejo>, tvConsejo: TextView, dotVerde: View) {
         if (consejos.isEmpty()) {
             tvConsejo.text = "Sin incidencias"
             tvConsejo.setTextColor(ContextCompat.getColor(this@NavigationActivity, R.color.green))
-            dotVerde.setBackgroundResource(R.drawable.ic_green_dot)  // ← Círculo verde (oval)
-
+            dotVerde.setBackgroundResource(R.drawable.ic_green_dot)
         } else {
             tvConsejo.text = "💡 ${consejos[0].texto}"
             tvConsejo.setTextColor(ContextCompat.getColor(this@NavigationActivity, R.color.blue))
-            dotVerde.setBackgroundResource(R.drawable.ic_blue_dot)  // ← Círculo azul (oval)
+            dotVerde.setBackgroundResource(R.drawable.ic_blue_dot)
         }
     }
 
@@ -262,7 +310,12 @@ class NavigationActivity : AppCompatActivity() {
     private fun updateCurrentPosition(location: android.location.Location) {
         val currentLatLng = LatLng(location.latitude, location.longitude)
 
-        // Buscar el step más cercano
+        val now = System.currentTimeMillis()
+        if (now - lastRouteCheck > 120_000) {
+            lastRouteCheck = now
+            checkForBetterRoute(currentLatLng)
+        }
+
         var minDistance = Double.MAX_VALUE
         var nearestStepIndex = 0
 
@@ -285,7 +338,6 @@ class NavigationActivity : AppCompatActivity() {
             }
         }
 
-        // Si cambió el step, actualizar UI
         if (nearestStepIndex != currentStepIndex) {
             currentStepIndex = nearestStepIndex
             android.util.Log.e(
@@ -321,6 +373,7 @@ class NavigationActivity : AppCompatActivity() {
             }
         }
     }
+
     private fun iniciarRefreshConsejos() {
         refreshJob?.cancel()
         refreshJob = lifecycleScope.launch {
@@ -331,10 +384,12 @@ class NavigationActivity : AppCompatActivity() {
             }
         }
     }
+
     private fun speakInstruction(instruction: String) {
         android.util.Log.e("VOZ", "Hablando: $instruction")
         textToSpeech.speak(instruction, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, null)
     }
+
     override fun onStart() {
         super.onStart()
         iniciarRefreshConsejos()
@@ -385,6 +440,7 @@ class NavigationActivity : AppCompatActivity() {
             }
             .show()
     }
+
     private fun volverAlInicio() {
         val intent = android.content.Intent(this, MainActivity::class.java).apply {
             flags = android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or
@@ -393,6 +449,7 @@ class NavigationActivity : AppCompatActivity() {
         startActivity(intent)
         finish()
     }
+
     override fun onDestroy() {
         textToSpeech.stop()
         textToSpeech.shutdown()
@@ -428,7 +485,6 @@ class NavigationActivity : AppCompatActivity() {
     }
 
     private fun updateRoute(newRoute: com.example.rutamovil.data.models.Route) {
-        // Convertir nueva ruta a steps
         val newSteps = ArrayList<HashMap<String, Any>>()
         newRoute.steps.forEach { step ->
             val stepMap = hashMapOf<String, Any>(
@@ -446,7 +502,6 @@ class NavigationActivity : AppCompatActivity() {
         steps = newSteps
         currentStepIndex = 0
 
-        // Redibujar mapa
         val polylineList = ArrayList<ArrayList<Double>>()
         newRoute.polyline.forEach { latLng ->
             polylineList.add(arrayListOf(latLng.latitude, latLng.longitude))
@@ -458,7 +513,6 @@ class NavigationActivity : AppCompatActivity() {
         polyline.forEach { polylineOptions.add(it) }
         googleMap?.addPolyline(polylineOptions)
 
-        // Actualizar instrucciones
         if (steps.isNotEmpty()) {
             val translated = translateInstruction(steps[0]["instruction"] as? String ?: "")
             findViewById<android.widget.TextView>(R.id.tvInstruction).text = translated
@@ -485,7 +539,7 @@ class NavigationActivity : AppCompatActivity() {
                 destLocation,
                 "Tu ubicación",
                 "Destino",
-                userPrefs.modoTransportePreferido  // Usar modo preferido
+                userPrefs.modoTransportePreferido
             )
 
             if (newRoute != null) {
@@ -520,7 +574,6 @@ class NavigationActivity : AppCompatActivity() {
                     withContext(kotlinx.coroutines.Dispatchers.Main) {
                         speakInstruction("He encontrado una ruta mejor, $mejora minutos más rápida. Te redirijo.")
                         updateRoute(newRoute)
-
                     }
                 }
             }
@@ -563,8 +616,7 @@ class NavigationActivity : AppCompatActivity() {
                 }
             } catch (e: Exception) {
                 android.util.Log.e("SUPABASE", "💥 EXCEPCIÓN: ${e.message}", e)
-                Toast.makeText(this@NavigationActivity, "Error: ${e.message}", Toast.LENGTH_SHORT)
-                    .show()
+                Toast.makeText(this@NavigationActivity, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
             }
         }
     }
