@@ -1,32 +1,15 @@
-// Top-level build file where you can add configuration options common to all sub-projects/modules.
+// Top-level build file for RutaMovil
+// Configuración común para todos los sub-proyectos/módulos
 
 plugins {
-    alias(libs.plugins.android.application) apply false
-    alias(libs.plugins.kotlin.android) apply false
-    alias(libs.plugins.kotlin.compose) apply false
-}
-
-buildscript {
-    repositories {
-        google()  // Repositorio de Google
-        mavenCentral()  // Repositorio de Maven Central
-    }
-    dependencies {
-        classpath("com.android.tools.build:gradle:8.8.0")
-        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:1.6.21")
-    }
-}
-
-allprojects {
-    repositories {
-        google()  // Repositorio de Google
-        mavenCentral()  // Repositorio de Maven Central
-    }
+    id("com.android.application") version "8.7.3" apply false
+    id("com.android.library") version "8.7.3" apply false
+    id("org.jetbrains.kotlin.android") version "2.0.0" apply false
+    id("org.jetbrains.kotlin.plugin.compose") version "2.0.0" apply false
+    id("com.google.devtools.ksp") version "2.0.0-1.0.24" apply false
+    id("com.google.dagger.hilt.android") version "2.51.1" apply false
 }
 
 tasks.register<Delete>("clean") {
-    delete(project.layout.buildDirectory)
+    delete(rootProject.layout.buildDirectory)
 }
-
-
-

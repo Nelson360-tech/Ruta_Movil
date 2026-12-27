@@ -38,6 +38,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
+        android:name=".RutaMovilApp"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -49,8 +50,7 @@
         <!-- Clave de API de Google Maps -->
         <meta-data
             android:name="com.google.android.geo.API_KEY"
-            android:value="AIzaSyBsQirXmSI3YUNNp4uB6XFNLYwI6lzg4g4"/>
-
+            android:value="${MAPS_API_KEY}"/>
         <activity
             android:name=".ui.MainActivity"
             android:exported="true">

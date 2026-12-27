@@ -72,7 +72,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import android.view.View
 import com.example.rutamovil.data.models.Consejo
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
 class MainActivity : FragmentActivity(), OnMapReadyCallback {
 
     private lateinit var mMap: GoogleMap
@@ -142,9 +144,9 @@ class MainActivity : FragmentActivity(), OnMapReadyCallback {
 
         // 1. INICIALIZAR PLACES SDK
         if (!Places.isInitialized()) {
-            Places.initialize(
+            Places.initializeWithNewPlacesApiEnabled(
                 this,
-                "AIzaSyDHoqpEI3ostYd2DRlkZI5twBv_VsOj3VQ"
+                com.example.rutamovil.BuildConfig.MAPS_API_KEY
             )
         }
 
@@ -174,9 +176,6 @@ class MainActivity : FragmentActivity(), OnMapReadyCallback {
             workRequest
         )
 
-        // 🧪 TESTING: Ejecutar Worker ahora (borrar después)
-        val testWork = OneTimeWorkRequestBuilder<CheckRoutinesWorker>().build()
-        WorkManager.getInstance(applicationContext).enqueue(testWork)
 
         // Inicializar API y Repositorio
         googleMapsApi = GoogleMapsApi()
@@ -238,8 +237,7 @@ class MainActivity : FragmentActivity(), OnMapReadyCallback {
                 throw IllegalArgumentException("Unknown ViewModel class")
             }
         }
-        routeViewModel = ViewModelProvider(this, factory)[RouteViewModel::class.java]
-
+        routeViewModel = ViewModelProvider(this)[RouteViewModel::class.java]
         // Crear Use Case de favoritos
         val getFavoriteRoutesUseCase = GetFavoriteRoutesUseCase(rutaDao)
 
@@ -298,6 +296,7 @@ class MainActivity : FragmentActivity(), OnMapReadyCallback {
         // Observar resultados
         routeViewModel.routeResult.observe(this) { route ->
             route?.let {
+                destName = it.destinationName
                 // Dentro de route?.let { }, después de obtener la ruta
                 lifecycleScope.launch {
                     val consejos = supabaseRepository.obtenerConsejos(it.destinationName)

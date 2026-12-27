@@ -2,12 +2,11 @@ package com.example.rutamovil.data.provider
 
 import com.example.rutamovil.data.api.GoogleMapsApi
 import com.example.rutamovil.data.mapper.toLatLng
-import com.example.rutamovil.data.mapper.toLocation
 import com.example.rutamovil.domain.RouteProvider
 import com.example.rutamovil.domain.model.Location
 import com.example.rutamovil.domain.model.Route
 import com.example.rutamovil.domain.model.RouteStep
-import org.json.JSONObject
+import kotlin.math.roundToInt
 
 class GoogleMapsRouteProvider(
     private val api: GoogleMapsApi
@@ -26,58 +25,85 @@ class GoogleMapsRouteProvider(
         return try {
             val response = api.getDirections(originLatLng, destLatLng, mode) ?: return null
 
-            val routes = response.getJSONArray("routes")
-            if (routes.length() == 0) return null
-
-            val legs = routes.getJSONObject(0).getJSONArray("legs")
-            if (legs.length() == 0) return null
-
-            val leg = legs.getJSONObject(0)
-
-            // Extraer datos
-            val distance = leg.getJSONObject("distance").getString("text")
-            val duration = leg.getJSONObject("duration").getString("text")
-            val polyline = routes.getJSONObject(0)
-                .getJSONObject("overview_polyline")
-                .getString("points")
-
-            // Extraer steps
-            val stepsArray = leg.getJSONArray("steps")
-            val steps = mutableListOf<RouteStep>()
-            for (i in 0 until stepsArray.length()) {
-                val step = stepsArray.getJSONObject(i)
-                steps.add(
-                    RouteStep(
-                        instruction = step.getString("html_instructions").replace(Regex("<[^>]*>"), ""),
-                        distanceMeters = step.getJSONObject("distance").getInt("value"),
-                        durationSeconds = step.getJSONObject("duration").getInt("value"),
-                        startLocation = Location(
-                            step.getJSONObject("start_location").getDouble("lat"),
-                            step.getJSONObject("start_location").getDouble("lng")
-                        ),
-                        endLocation = Location(
-                            step.getJSONObject("end_location").getDouble("lat"),
-                            step.getJSONObject("end_location").getDouble("lng")
-                        ),
-                        maneuver = step.optString("maneuver", "straight")
-                    )
-
-                )
+            // Si Google devuelve error en el JSON
+            if (response.has("error")) {
+                return null
             }
 
-            // Crear Route con lo mínimo
+            val routes = response.optJSONArray("routes") ?: return null
+            if (routes.length() == 0) return null
+
+            val routeObj = routes.getJSONObject(0)
+
+            val encodedPolyline = routeObj
+                .optJSONObject("polyline")
+                ?.optString("encodedPolyline", "")
+                .orEmpty()
+
+            val distanceMeters = routeObj.optInt("distanceMeters", 0)
+            val durationStr = routeObj.optString("duration", "0s") // ej "120s"
+            val durationSeconds = durationStr.replace("s", "").toIntOrNull() ?: 0
+
+            // Formato legible para que RouteRepository.duration.split(" ")[0] siga funcionando
+            val durationMinutes = (durationSeconds / 60.0).roundToInt().coerceAtLeast(1)
+            val durationText = "$durationMinutes min"
+
+            val distanceText = if (distanceMeters >= 1000) {
+                String.format("%.1f km", distanceMeters / 1000.0)
+            } else {
+                "$distanceMeters m"
+            }
+
+            // Steps (instrucciones). En el FieldMask pedimos routes.legs.steps
+            val steps = mutableListOf<RouteStep>()
+            val legs = routeObj.optJSONArray("legs")
+            if (legs != null && legs.length() > 0) {
+                val stepsArray = legs.getJSONObject(0).optJSONArray("steps")
+                if (stepsArray != null) {
+                    for (i in 0 until stepsArray.length()) {
+                        val step = stepsArray.getJSONObject(i)
+                        val nav = step.optJSONObject("navigationInstruction")
+                        val instruction = nav?.optString("instructions", "") ?: ""
+                        val stepDistance = step.optInt("distanceMeters", 0)
+                        val stepDurationStr = step.optString("staticDuration", "0s")
+                        val stepDuration = stepDurationStr.replace("s", "").toIntOrNull() ?: 0
+
+                        val startLat = step.optJSONObject("startLocation")
+                            ?.optJSONObject("latLng")?.optDouble("latitude", 0.0) ?: 0.0
+                        val startLng = step.optJSONObject("startLocation")
+                            ?.optJSONObject("latLng")?.optDouble("longitude", 0.0) ?: 0.0
+                        val endLat = step.optJSONObject("endLocation")
+                            ?.optJSONObject("latLng")?.optDouble("latitude", 0.0) ?: 0.0
+                        val endLng = step.optJSONObject("endLocation")
+                            ?.optJSONObject("latLng")?.optDouble("longitude", 0.0) ?: 0.0
+
+                        steps.add(
+                            RouteStep(
+                                instruction = instruction,
+                                distanceMeters = stepDistance,
+                                durationSeconds = stepDuration,
+                                startLocation = Location(startLat, startLng),
+                                endLocation = Location(endLat, endLng),
+                                maneuver = "straight"
+                            )
+                        )
+                    }
+                }
+            }
+
             Route(
                 origin = origin,
                 destination = destination,
                 originName = originName,
                 destinationName = destinationName,
                 mode = mode,
-                polyline = emptyList(), // Decodificar polyline después
-                distance = distance,
-                duration = duration,
+                polyline = api.decodePolyline(encodedPolyline).map { it.latitude to it.longitude },
+                distance = distanceText,
+                duration = durationText,
                 steps = steps
             )
         } catch (e: Exception) {
+            e.printStackTrace()
             null
         }
     }

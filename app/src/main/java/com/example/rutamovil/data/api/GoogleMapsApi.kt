@@ -1,15 +1,18 @@
 package com.example.rutamovil.data.api
 
 import com.google.android.gms.maps.model.LatLng
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class GoogleMapsApi {
 
-    private val apiKey = "AIzaSyDHoqpEI3ostYd2DRlkZI5twBv_VsOj3VQ"
+    // Clave con Routes API y Maps SDK for Android autorizados
+    private val apiKey = com.example.rutamovil.BuildConfig.MAPS_API_KEY
     private val client = OkHttpClient()
 
     suspend fun getDirections(
@@ -18,19 +21,56 @@ class GoogleMapsApi {
         mode: String
     ): JSONObject? = withContext(Dispatchers.IO) {
 
-        val originStr = "${origin.latitude},${origin.longitude}"
-        val destinationStr = "${destination.latitude},${destination.longitude}"
+        val url = "https://routes.googleapis.com/directions/v2:computeRoutes"
 
-        val url = "https://maps.googleapis.com/maps/api/directions/json?" +
-                "origin=$originStr&destination=$destinationStr&" +
-                "mode=$mode&departure_time=now&" +
-                "traffic_model=best_guess&alternatives=true&key=$apiKey"
+        val travelMode = when (mode.lowercase()) {
+            "walking" -> "WALK"
+            "bicycling" -> "BICYCLE"
+            "transit" -> "TRANSIT"
+            else -> "DRIVE"
+        }
+
+        val bodyJson = """
+        {
+          "origin": {
+            "location": {
+              "latLng": {
+                "latitude": ${origin.latitude},
+                "longitude": ${origin.longitude}
+              }
+            }
+          },
+          "destination": {
+            "location": {
+              "latLng": {
+                "latitude": ${destination.latitude},
+                "longitude": ${destination.longitude}
+              }
+            }
+          },
+          "travelMode": "$travelMode",
+          "routingPreference": "TRAFFIC_AWARE",
+          "computeAlternativeRoutes": true
+        }
+        """.trimIndent()
+
+        val request = Request.Builder()
+            .url(url)
+            .addHeader("Content-Type", "application/json")
+            .addHeader("X-Goog-Api-Key", apiKey)
+            .addHeader("X-Android-Package", "com.example.rutamovil")
+            .addHeader("X-Android-Cert", "38193F636375A25F42B2459FECD314B6C0019F33")
+            .addHeader(
+                "X-Goog-FieldMask",
+                "routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline,routes.legs.steps.navigationInstruction,routes.legs.steps.distanceMeters,routes.legs.steps.staticDuration,routes.legs.steps.startLocation,routes.legs.steps.endLocation"
+            )
+            .post(bodyJson.toRequestBody("application/json".toMediaType()))
+            .build()
 
         try {
-            val request = Request.Builder().url(url).build()
             val response = client.newCall(request).execute()
             val responseBody = response.body?.string()
-
+            android.util.Log.e("ROUTES_DEBUG", "HTTP ${response.code} -> $responseBody")
             return@withContext responseBody?.let { JSONObject(it) }
         } catch (e: Exception) {
             e.printStackTrace()

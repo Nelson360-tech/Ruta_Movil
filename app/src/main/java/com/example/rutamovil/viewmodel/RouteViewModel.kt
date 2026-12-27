@@ -14,8 +14,11 @@ import com.google.android.gms.maps.model.LatLng
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 
-class RouteViewModel(
+@HiltViewModel
+class RouteViewModel @Inject constructor(
     private val calculateRouteUseCase: CalculateRouteUseCase,
     private val predictTrafficUseCase: PredictTrafficUseCase,
     private val saveRouteHistoryUseCase: SaveRouteHistoryUseCase,
