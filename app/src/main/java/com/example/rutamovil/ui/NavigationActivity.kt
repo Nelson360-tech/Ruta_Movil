@@ -1,5 +1,7 @@
 package com.example.rutamovil.ui
 
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.preference.PreferenceManager
 import androidx.appcompat.app.AppCompatActivity
@@ -22,12 +24,14 @@ import com.example.rutamovil.data.IncidenciaDgt
 import com.example.rutamovil.data.api.DgtIncidenciasApi
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
 import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
+import kotlin.math.roundToInt
 
 class NavigationActivity : AppCompatActivity() {
 
@@ -54,10 +58,18 @@ class NavigationActivity : AppCompatActivity() {
     private var destName: String = ""
     private var lastRouteCheck = 0L
 
+    // CAMBIO: true cuando el usuario ya está en la ruta y el mapa lo sigue
+    private var siguiendoUsuario = false
+
     // Incidencias DGT
     private lateinit var dgtIncidenciasApi: DgtIncidenciasApi
     private var incidenciasDgt: List<IncidenciaDgt> = emptyList()
     private val marcadoresIncidencias = mutableListOf<Marker>()
+    private var rutaPolyline: List<LatLng> = emptyList()
+    private var incidenciasEnRuta: List<IncidenciaEnRuta> = emptyList()
+    private val incidenciasAvisadas = mutableSetOf<String>()
+
+    private data class IncidenciaEnRuta(val inc: IncidenciaDgt, val indiceRuta: Int)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         try {
@@ -133,11 +145,9 @@ class NavigationActivity : AppCompatActivity() {
             steps = intent.getSerializableExtra("steps") as? ArrayList<HashMap<String, Any>>
                 ?: arrayListOf()
 
-            @Suppress("UNCHECKED_CAST")
-            val polylineList =
-                intent.getSerializableExtra("polyline") as? ArrayList<ArrayList<Double>>
-                    ?: arrayListOf()
-            val polyline = polylineList.map { LatLng(it[0], it[1]) }
+            val polylineLat = intent.getDoubleArrayExtra("polyline_lat") ?: doubleArrayOf()
+            val polylineLng = intent.getDoubleArrayExtra("polyline_lng") ?: doubleArrayOf()
+            val polyline = polylineLat.indices.map { i -> LatLng(polylineLat[i], polylineLng[i]) }
 
             val originLatLng = LatLng(originLat, originLng)
             val destLatLng = LatLng(destLat, destLng)
@@ -149,12 +159,12 @@ class NavigationActivity : AppCompatActivity() {
                 controller.setCenter(GeoPoint(originLatLng.latitude, originLatLng.longitude))
             }
 
+            // CAMBIO: sin enableFollowLocation()
             locationOverlay = MyLocationNewOverlay(
                 GpsMyLocationProvider(this),
                 mapView
             ).apply {
                 enableMyLocation()
-                enableFollowLocation()
             }
             mapView?.overlays?.add(locationOverlay)
             android.util.Log.e("OSM_DEBUG", "LocationOverlay añadido, overlays totales: ${mapView?.overlays?.size}")
@@ -167,31 +177,41 @@ class NavigationActivity : AppCompatActivity() {
                 map.overlays.add(osmPolyline)
                 android.util.Log.e("OSM_DEBUG", "Polyline añadida: ${osmPolyline.actualPoints.size} puntos, overlays totales: ${map.overlays.size}")
 
-                val originMarker = Marker(map).apply {
-                    position = GeoPoint(originLatLng.latitude, originLatLng.longitude)
-                    title = originName
-                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                }
-                map.overlays.add(originMarker)
-
-                val destMarker = Marker(map).apply {
-                    position = GeoPoint(destLatLng.latitude, destLatLng.longitude)
-                    title = destName
-                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                }
-                map.overlays.add(destMarker)
+                // CAMBIO: origen verde y destino rojo
+                map.overlays.add(
+                    crearMarcador(map, GeoPoint(originLatLng.latitude, originLatLng.longitude), originName, Color.parseColor("#2E7D32"))
+                )
+                map.overlays.add(
+                    crearMarcador(map, GeoPoint(destLatLng.latitude, destLatLng.longitude), destName, Color.parseColor("#D32F2F"))
+                )
                 android.util.Log.e("OSM_DEBUG", "Marcadores añadidos, overlays totales: ${map.overlays.size}")
 
                 map.invalidate()
                 android.util.Log.e("OSM_DEBUG", "Mapa invalidado, overlays: ${map.overlays.size}")
+
+                // CAMBIO: encuadrar toda la ruta al abrir
+                if (polyline.size > 1) {
+                    map.post {
+                        val box = BoundingBox.fromGeoPoints(
+                            polyline.map { GeoPoint(it.latitude, it.longitude) }
+                        )
+                        map.zoomToBoundingBox(box, true, 100)
+                    }
+                }
             }
 
+            rutaPolyline = polyline
             lifecycleScope.launch {
-                val incidencias = dgtIncidenciasApi.descargarIncidencias()
-                incidenciasDgt = incidencias
-                android.util.Log.e("DGT", "Incidencias DGT cargadas: ${incidencias.size}")
-                pintarIncidenciasEnMapa(incidencias)
-                comprobarIncidenciasEnRuta(polyline, incidencias)
+                incidenciasDgt = dgtIncidenciasApi.descargarIncidencias()
+                withContext(Dispatchers.Default) { calcularIncidenciasEnRuta() }
+                pintarIncidenciasEnMapa(incidenciasEnRuta.map { it.inc })
+                if (incidenciasEnRuta.isNotEmpty()) {
+                    Toast.makeText(
+                        this@NavigationActivity,
+                        "⚠️ ${incidenciasEnRuta.size} incidencia(s) en tu ruta",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
 
             if (steps.isNotEmpty()) {
@@ -224,6 +244,23 @@ class NavigationActivity : AppCompatActivity() {
         }
     }
 
+    // CAMBIO: marcador circular de color (sin depender de imágenes)
+    private fun crearMarcador(map: MapView, punto: GeoPoint, titulo: String, color: Int): Marker {
+        val tam = (28 * resources.displayMetrics.density).toInt()
+        val circulo = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(color)
+            setStroke((3 * resources.displayMetrics.density).toInt(), Color.WHITE)
+            setSize(tam, tam)
+        }
+        return Marker(map).apply {
+            position = punto
+            this.title = titulo
+            icon = circulo
+            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+        }
+    }
+
     private fun pintarIncidenciasEnMapa(incidencias: List<IncidenciaDgt>) {
         val map = mapView ?: return
 
@@ -243,24 +280,74 @@ class NavigationActivity : AppCompatActivity() {
         map.invalidate()
     }
 
-    private fun comprobarIncidenciasEnRuta(ruta: List<LatLng>, incidencias: List<IncidenciaDgt>) {
-        val cercanas = incidencias.filter { inc ->
-            ruta.any { punto ->
-                val results = FloatArray(1)
-                android.location.Location.distanceBetween(
-                    inc.latitud, inc.longitud,
-                    punto.latitude, punto.longitude,
-                    results
-                )
-                results[0] <= 2000f
+    private fun distancia(a: LatLng, b: LatLng): Float {
+        val r = FloatArray(1)
+        android.location.Location.distanceBetween(
+            a.latitude, a.longitude, b.latitude, b.longitude, r
+        )
+        return r[0]
+    }
+
+    private fun calcularIncidenciasEnRuta() {
+        incidenciasEnRuta = incidenciasDgt
+            .filter { it.estado.isEmpty() || it.estado == "active" }
+            .mapNotNull { inc ->
+                val p = LatLng(inc.latitud, inc.longitud)
+                var mejorIdx = -1
+                var mejorDist = Float.MAX_VALUE
+                rutaPolyline.forEachIndexed { i, punto ->
+                    val d = distancia(p, punto)
+                    if (d < mejorDist) {
+                        mejorDist = d
+                        mejorIdx = i
+                    }
+                }
+                if (mejorIdx >= 0 && mejorDist <= 300f) IncidenciaEnRuta(inc, mejorIdx) else null
+            }
+    }
+
+    private fun describirIncidencia(inc: IncidenciaDgt): String {
+        val t = "${inc.causa} ${inc.descripcion}".lowercase()
+        return when {
+            t.contains("roadmaintenance") || t.contains("roadworks") -> "obras"
+            t.contains("accident") -> "un accidente"
+            t.contains("obstruction") -> "un obstáculo en la vía"
+            t.contains("environment") -> "condiciones adversas"
+            t.contains("abnormaltraffic") -> "tráfico lento"
+            else -> "una incidencia"
+        }
+    }
+
+    private fun avisarIncidenciasProximas(posActual: LatLng) {
+        if (rutaPolyline.isEmpty() || incidenciasEnRuta.isEmpty()) return
+
+        var miIdx = 0
+        var minD = Float.MAX_VALUE
+        rutaPolyline.forEachIndexed { i, p ->
+            val d = distancia(posActual, p)
+            if (d < minD) {
+                minD = d
+                miIdx = i
             }
         }
 
-        if (cercanas.isNotEmpty()) {
-            val mensaje = "⚠️ ${cercanas.size} incidencia(s) en tu ruta: " +
-                    cercanas.take(3).joinToString { "${it.carretera} km ${it.km} (${it.causa})" }
-            Toast.makeText(this@NavigationActivity, mensaje, Toast.LENGTH_LONG).show()
-            speakInstruction("Atención: hay incidencias en tu ruta")
+        incidenciasEnRuta.forEach { e ->
+            if (e.indiceRuta < miIdx || e.inc.id in incidenciasAvisadas) return@forEach
+            var metros = 0f
+            for (i in miIdx until e.indiceRuta) {
+                metros += distancia(rutaPolyline[i], rutaPolyline[i + 1])
+            }
+            if (metros <= 3000f) {
+                incidenciasAvisadas.add(e.inc.id)
+                val dist = if (metros < 1000f) {
+                    "${(metros / 100).roundToInt() * 100} metros"
+                } else {
+                    "${(metros / 1000).roundToInt()} kilómetros"
+                }
+                speakInstruction(
+                    "Atención: ${describirIncidencia(e.inc)} en la ${e.inc.carretera}, a $dist"
+                )
+            }
         }
     }
 
@@ -322,13 +409,23 @@ class NavigationActivity : AppCompatActivity() {
     private fun updateCurrentPosition(location: android.location.Location) {
         val currentLatLng = LatLng(location.latitude, location.longitude)
 
-        mapView?.controller?.animateTo(GeoPoint(currentLatLng.latitude, currentLatLng.longitude))
+        // CAMBIO: solo seguimos al usuario cuando ya está cerca del inicio de la ruta
+        if (!siguiendoUsuario && rutaPolyline.isNotEmpty() &&
+            distancia(currentLatLng, rutaPolyline.first()) <= 150f
+        ) {
+            siguiendoUsuario = true
+        }
+        if (siguiendoUsuario) {
+            mapView?.controller?.animateTo(GeoPoint(currentLatLng.latitude, currentLatLng.longitude))
+        }
 
         val now = System.currentTimeMillis()
         if (now - lastRouteCheck > 120_000) {
             lastRouteCheck = now
             checkForBetterRoute(currentLatLng)
         }
+
+        avisarIncidenciasProximas(currentLatLng)
 
         var minDistance = Double.MAX_VALUE
         var nearestStepIndex = 0
@@ -363,7 +460,11 @@ class NavigationActivity : AppCompatActivity() {
                 }
                 findViewById<android.widget.TextView>(R.id.tvInstruction).text = translatedInstruction
                 speakInstruction(translatedInstruction)
-                mapView?.controller?.setZoom(16.0)
+
+                // CAMBIO: solo hacemos zoom si estamos siguiendo al usuario
+                if (siguiendoUsuario) {
+                    mapView?.controller?.setZoom(16.0)
+                }
 
                 if (currentStepIndex + 1 < steps.size) {
                     val nextInstruction = steps[currentStepIndex + 1]["instruction"] as? String ?: ""
@@ -397,8 +498,8 @@ class NavigationActivity : AppCompatActivity() {
         super.onStart()
         iniciarRefreshConsejos()
         mapView?.onResume()
+        // CAMBIO: sin enableFollowLocation()
         locationOverlay?.enableMyLocation()
-        locationOverlay?.enableFollowLocation()
     }
 
     override fun onPause() {
@@ -417,8 +518,8 @@ class NavigationActivity : AppCompatActivity() {
         if (requestCode == LOCATION_PERMISSION_REQUEST_CODE) {
             if (grantResults.isNotEmpty() && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 startLocationUpdates()
+                // CAMBIO: sin enableFollowLocation()
                 locationOverlay?.enableMyLocation()
-                locationOverlay?.enableFollowLocation()
             }
         }
     }
@@ -513,12 +614,12 @@ class NavigationActivity : AppCompatActivity() {
 
         mapView?.let { map ->
             map.overlays.clear()
+            // CAMBIO: sin enableFollowLocation()
             locationOverlay = MyLocationNewOverlay(
                 GpsMyLocationProvider(this),
                 map
             ).apply {
                 enableMyLocation()
-                enableFollowLocation()
             }
             map.overlays.add(locationOverlay)
 
@@ -527,6 +628,16 @@ class NavigationActivity : AppCompatActivity() {
             osmPolyline.outlinePaint.color = 0xFF0000FF.toInt()
             osmPolyline.outlinePaint.strokeWidth = 12f
             map.overlays.add(osmPolyline)
+
+            // CAMBIO: volvemos a poner el marcador de destino
+            map.overlays.add(
+                crearMarcador(
+                    map,
+                    GeoPoint(destinationLatLng.latitude, destinationLatLng.longitude),
+                    destName,
+                    Color.parseColor("#D32F2F")
+                )
+            )
             map.invalidate()
         }
 
@@ -537,6 +648,14 @@ class NavigationActivity : AppCompatActivity() {
                 findViewById<android.widget.TextView>(R.id.tvNextInstruction).text =
                     "Siguiente: ${translateInstruction(steps[1]["instruction"] as? String ?: "")}"
             }
+        }
+
+        rutaPolyline = polyline
+        incidenciasAvisadas.clear()
+        marcadoresIncidencias.clear()
+        lifecycleScope.launch {
+            withContext(Dispatchers.Default) { calcularIncidenciasEnRuta() }
+            pintarIncidenciasEnMapa(incidenciasEnRuta.map { it.inc })
         }
     }
 

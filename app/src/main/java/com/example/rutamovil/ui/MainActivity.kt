@@ -225,11 +225,10 @@ class MainActivity : FragmentActivity() {
                 intent.putExtra("distance", it.distance)
                 intent.putExtra("duration", it.duration)
 
-                val polylineList = ArrayList<ArrayList<Double>>()
-                it.polyline.forEach { latLng ->
-                    polylineList.add(arrayListOf(latLng.latitude, latLng.longitude))
-                }
-                intent.putExtra("polyline", polylineList)
+                val polylineLat = DoubleArray(it.polyline.size) { i -> it.polyline[i].latitude }
+                val polylineLng = DoubleArray(it.polyline.size) { i -> it.polyline[i].longitude }
+                intent.putExtra("polyline_lat", polylineLat)
+                intent.putExtra("polyline_lng", polylineLng)
 
                 val stepsList = ArrayList<HashMap<String, Any>>()
                 it.steps.forEach { step ->
@@ -414,21 +413,30 @@ class MainActivity : FragmentActivity() {
             context = this,
             fusedLocationClient = fusedLocationClient,
             onLocationResult = { latLng ->
-                originLatLng = latLng
-                mapController.moveCamera(latLng, 15f)
-                if (::mapManager.isInitialized) {
-                    mapManager.updateLocations(originLatLng, destinationLatLng)
-                } else {
-                    pendingOrigin = latLng
+                // CAMBIO: guardamos siempre la ubicación GPS (para el botón 📍)
+                autocompleteController.ubicacionActual = latLng
+
+                // CAMBIO: solo se usa como origen si está en modo "Mi ubicación"
+                if (autocompleteController.modoMiUbicacion) {
+                    originLatLng = latLng
+                    mapController.moveCamera(latLng, 15f)
+                    if (::mapManager.isInitialized) {
+                        mapManager.updateLocations(originLatLng, destinationLatLng)
+                    } else {
+                        pendingOrigin = latLng
+                    }
                 }
             },
             onError = {
-                if (::mapManager.isInitialized) {
-                    Toast.makeText(this, "No se pudo obtener ubicación. Usando Madrid", Toast.LENGTH_LONG).show()
-                    originLatLng = LatLng(40.4168, -3.7038)
-                    mapManager.updateLocations(originLatLng, destinationLatLng)
-                } else {
-                    pendingOrigin = LatLng(40.4168, -3.7038)
+                // CAMBIO: el fallback a Madrid solo si está en modo "Mi ubicación"
+                if (autocompleteController.modoMiUbicacion) {
+                    if (::mapManager.isInitialized) {
+                        Toast.makeText(this, "No se pudo obtener ubicación. Usando Madrid", Toast.LENGTH_LONG).show()
+                        originLatLng = LatLng(40.4168, -3.7038)
+                        mapManager.updateLocations(originLatLng, destinationLatLng)
+                    } else {
+                        pendingOrigin = LatLng(40.4168, -3.7038)
+                    }
                 }
             }
         )

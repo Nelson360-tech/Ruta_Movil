@@ -6,6 +6,7 @@ import android.os.Looper
 import android.text.Editable
 import android.text.TextWatcher
 import android.util.Log
+import android.view.Gravity
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
@@ -34,8 +35,37 @@ class AutocompleteController(
     private val client = OkHttpClient()
     private val scope = CoroutineScope(Dispatchers.Main)
 
+    private val TEXTO_MI_UBICACION = "📍 Mi ubicación"
+
+    // Escribe texto en el campo de origen sin disparar la búsqueda
+    private var escribirOrigen: ((String) -> Unit)? = null
+
+    // true = el origen es la ubicación GPS; false = lo eligió el usuario a mano
+    var modoMiUbicacion = true
+        private set
+
+    // MainActivity la actualiza cada vez que llega el GPS
+    var ubicacionActual: LatLng? = null
+        set(value) {
+            field = value
+            if (modoMiUbicacion && value != null) {
+                escribirOrigen?.invoke(TEXTO_MI_UBICACION)
+            }
+        }
+
     private fun dp(value: Int): Int =
         (value * activity.resources.displayMetrics.density).toInt()
+
+    fun usarMiUbicacion() {
+        modoMiUbicacion = true
+        escribirOrigen?.invoke(TEXTO_MI_UBICACION)
+        val ubicacion = ubicacionActual
+        if (ubicacion != null) {
+            onPlaceSelected(ubicacion, "Mi ubicación", true)
+        } else {
+            Toast.makeText(activity, "Obteniendo tu ubicación...", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     fun setup(frameLayoutId: Int, isOrigin: Boolean) {
         val container = activity.findViewById<FrameLayout>(frameLayoutId)
@@ -43,11 +73,32 @@ class AutocompleteController(
 
         val root = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         val input = EditText(activity).apply {
-            hint = "Buscar un lugar"
+            hint = if (isOrigin) "Origen" else "Buscar un lugar"
             setSingleLine(true)
+            setSelectAllOnFocus(true)
         }
         val suggestions = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(input)
+
+        val row = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        row.addView(
+            input,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+
+        if (isOrigin) {
+            val botonUbicacion = TextView(activity).apply {
+                text = "📍"
+                textSize = 22f
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                setOnClickListener { usarMiUbicacion() }
+            }
+            row.addView(botonUbicacion)
+        }
+
+        root.addView(row)
         root.addView(suggestions)
         container.addView(
             root,
@@ -59,6 +110,19 @@ class AutocompleteController(
 
         var ignoreChange = false
         var pending: Runnable? = null
+
+        if (isOrigin) {
+            escribirOrigen = { texto ->
+                ignoreChange = true
+                input.setText(texto)
+                ignoreChange = false
+                suggestions.removeAllViews()
+            }
+            // Si el GPS ya llegó antes de montar el campo
+            if (ubicacionActual != null && modoMiUbicacion) {
+                escribirOrigen?.invoke(TEXTO_MI_UBICACION)
+            }
+        }
 
         fun search(query: String) {
             scope.launch {
@@ -77,6 +141,7 @@ class AutocompleteController(
                             suggestions.removeAllViews()
                             val imm = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
                             imm.hideSoftInputFromWindow(input.windowToken, 0)
+                            if (isOrigin) modoMiUbicacion = false
                             onPlaceSelected(r.latLng, r.displayName, isOrigin)
                         }
                     }
@@ -90,6 +155,7 @@ class AutocompleteController(
             override fun onTextChanged(s: CharSequence?, st: Int, b: Int, c: Int) {}
             override fun afterTextChanged(s: Editable?) {
                 if (ignoreChange) return
+                if (isOrigin) modoMiUbicacion = false
                 pending?.let { handler.removeCallbacks(it) }
                 val query = s?.toString()?.trim().orEmpty()
                 if (query.length < 3) {
@@ -106,7 +172,7 @@ class AutocompleteController(
 
     private fun photonSearch(query: String): List<PhotonResult> {
         return try {
-            android.util.Log.e("PHOTON", "Buscando: $query")
+            Log.e("PHOTON", "Buscando: $query")
 
             val encoded = URLEncoder.encode(query, "UTF-8")
             val url = "https://photon.komoot.io/api/?q=$encoded&limit=5"
@@ -117,7 +183,7 @@ class AutocompleteController(
             val response = client.newCall(request).execute()
             val body = response.body?.string() ?: return emptyList()
 
-            android.util.Log.e("PHOTON", "HTTP ${response.code} - body: ${body.take(300)}")
+            Log.e("PHOTON", "HTTP ${response.code} - body: ${body.take(300)}")
 
             val json = JSONObject(body)
             val features = json.optJSONArray("features") ?: return emptyList()
@@ -139,12 +205,11 @@ class AutocompleteController(
                 }
             }
 
-            android.util.Log.e("PHOTON", "Resultados: ${out.size}")
+            Log.e("PHOTON", "Resultados: ${out.size}")
             out
         } catch (e: Exception) {
-            android.util.Log.e("PHOTON", "Error: ${e.message}")
+            Log.e("PHOTON", "Error: ${e.message}")
             emptyList()
         }
     }
-
 }

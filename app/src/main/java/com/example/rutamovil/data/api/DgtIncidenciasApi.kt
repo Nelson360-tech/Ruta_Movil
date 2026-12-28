@@ -14,7 +14,7 @@ import java.io.StringReader
 
 class DgtIncidenciasApi(
     private val dao: IncidenciaDao,
-    private val context: Context
+    context: Context
 ) {
 
     private val client = OkHttpClient()
@@ -39,26 +39,30 @@ class DgtIncidenciasApi(
         // 2. Si no, descargar
         try {
             val request = Request.Builder().url(url).build()
-            val response = client.newCall(request).execute()
-            val xml = response.body?.string() ?: return@withContext emptyList()
-            android.util.Log.e("DGT_API", "HTTP ${response.code} - tamaño: ${xml.length}")
+            val xml = client.newCall(request).execute().use { response ->
+                android.util.Log.e("DGT_API", "HTTP ${response.code}")
+                if (!response.isSuccessful) null else response.body?.string()
+            }
+            if (xml == null) return@withContext dao.obtenerTodas().map { it.toDomain() }
+            android.util.Log.e("DGT_API", "tamaño: ${xml.length}")
 
             val incidencias = parsearXml(xml)
 
-            // 3. Guardar en Room
-            try {
-                dao.reemplazarTodas(incidencias.map { it.toEntity() })
-                prefs.edit().putLong("ultima_descarga", ahora).apply()
-                android.util.Log.e("DGT_API", "Guardadas en caché: ${incidencias.size}")
-            } catch (e: Exception) {
-                android.util.Log.e("DGT_API", "Error guardando caché: ${e.message}")
+            // 3. Guardar en Room solo si hay datos
+            if (incidencias.isNotEmpty()) {
+                try {
+                    dao.reemplazarTodas(incidencias.map { it.toEntity() })
+                    prefs.edit().putLong("ultima_descarga", ahora).apply()
+                    android.util.Log.e("DGT_API", "Guardadas en caché: ${incidencias.size}")
+                } catch (e: Exception) {
+                    android.util.Log.e("DGT_API", "Error guardando caché: ${e.message}")
+                }
             }
 
             incidencias
         } catch (e: Exception) {
             android.util.Log.e("DGT_API", "ERROR: ${e.message}")
-            e.printStackTrace()
-            emptyList()
+            dao.obtenerTodas().map { it.toDomain() }
         }
     }
 
@@ -91,7 +95,8 @@ class DgtIncidenciasApi(
                     when (name) {
                         "situationRecord" -> {
                             id = parser.getAttributeValue(null, "id") ?: ""
-                            tipo = parser.getAttributeValue(null, "type") ?: ""
+                            tipo = parser.getAttributeValue(null, "xsi:type")
+                                ?: parser.getAttributeValue(null, "type") ?: ""
                             causa = ""; carretera = ""; km = ""; sentido = ""; provincia = ""
                             descripcion = ""; lat = 0.0; lng = 0.0; inicio = ""; fin = ""; estado = ""
                         }

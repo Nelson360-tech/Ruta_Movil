@@ -11,8 +11,8 @@ import com.example.rutamovil.R
 import com.example.rutamovil.repository.SupabaseRepository
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
-import com.example.rutamovil.data.models.Consejo  // ← Para el tipo Consejo
-import android.view.View  // ← Para el tipo View
+import com.example.rutamovil.data.models.Consejo
+import android.view.View
 import kotlinx.coroutines.delay
 
 
@@ -29,7 +29,7 @@ class RouteSummaryActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_route_summary)
 
-        dotVerde = findViewById(R.id.dotVerde)  // ← Inicialización
+        dotVerde = findViewById(R.id.dotVerde)
 
         supabaseRepository = SupabaseRepository()
         tvConsejo = findViewById<TextView>(R.id.tvConsejo)
@@ -49,6 +49,10 @@ class RouteSummaryActivity : AppCompatActivity() {
         val steps = intent.getSerializableExtra("steps") as? ArrayList<HashMap<String, Any>>
             ?: arrayListOf()
 
+        // Recibir la polilínea
+        val polylineLat = intent.getDoubleArrayExtra("polyline_lat") ?: doubleArrayOf()
+        val polylineLng = intent.getDoubleArrayExtra("polyline_lng") ?: doubleArrayOf()
+
         // Mostrar origen y destino
         findViewById<TextView>(R.id.tvOrigin).text = "Origen: $originName"
         findViewById<TextView>(R.id.tvDestination).text = "Destino: $destName"
@@ -67,8 +71,9 @@ class RouteSummaryActivity : AppCompatActivity() {
         // Consultar consejos
         lifecycleScope.launch {
             val consejos = supabaseRepository.obtenerConsejos(destName)
-            actualizarUIConsejos(consejos, tvConsejo, dotVerde)  // ← Solo llamar
+            actualizarUIConsejos(consejos, tvConsejo, dotVerde)
         }
+
         // Botón iniciar navegación
         findViewById<android.widget.Button>(R.id.btnStartNavigation).setOnClickListener {
             val intent = Intent(this, NavigationActivity::class.java)
@@ -82,6 +87,8 @@ class RouteSummaryActivity : AppCompatActivity() {
             intent.putExtra("distance", distance)
             intent.putExtra("duration", duration)
             intent.putExtra("steps", steps)
+            intent.putExtra("polyline_lat", polylineLat)
+            intent.putExtra("polyline_lng", polylineLng)
             startActivity(intent)
         }
     }
@@ -91,14 +98,14 @@ class RouteSummaryActivity : AppCompatActivity() {
         if (consejos.isEmpty()) {
             tvConsejo.text = "Sin incidencias"
             tvConsejo.setTextColor(ContextCompat.getColor(this@RouteSummaryActivity, R.color.green))
-            dotVerde.setBackgroundResource(R.drawable.ic_green_dot)  // ← Círculo verde (oval)
-
+            dotVerde.setBackgroundResource(R.drawable.ic_green_dot)
         } else {
             tvConsejo.text = "💡 ${consejos[0].texto}"
             tvConsejo.setTextColor(ContextCompat.getColor(this@RouteSummaryActivity, R.color.blue))
-            dotVerde.setBackgroundResource(R.drawable.ic_blue_dot)  // ← Círculo azul (oval)
+            dotVerde.setBackgroundResource(R.drawable.ic_blue_dot)
         }
     }
+
     private fun iniciarRefreshConsejos() {
         refreshJob?.cancel()
         refreshJob = lifecycleScope.launch {
@@ -109,6 +116,7 @@ class RouteSummaryActivity : AppCompatActivity() {
             }
         }
     }
+
     private fun translateInstruction(instruction: String): String {
         return when {
             instruction.contains("Head") -> instruction.replace("Head", "Dirígete")
