@@ -79,9 +79,10 @@ class RouteRepository(
         }
 
         // 3. Obtener ruta del proveedor
+        android.util.Log.e("REPO", "Llamando a getRoute: ${origin.lat},${origin.lng} -> ${destination.lat},${destination.lng}")
         val route = routeProvider.getRoute(origin, destination, originName,destinationName, mode)
+        android.util.Log.e("REPO", "getRoute devolvió: ${route != null}")
         if (route == null) return@withContext null
-
         // 4. Guardar en caché
         try {
             val cacheEntry = RutaCache(

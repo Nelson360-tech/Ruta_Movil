@@ -22,6 +22,7 @@ import com.example.rutamovil.data.mapper.LocationUiMapper
 import com.example.rutamovil.usecases.PredictTrafficUseCase
 import com.example.rutamovil.usecases.route.CalculateRouteUseCase
 import com.example.rutamovil.usecases.route.SaveRouteHistoryUseCase
+import com.example.rutamovil.data.provider.OrsRouteProvider
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -39,14 +40,12 @@ object AppModule {
 
     @Provides @Singleton
     fun provideRouteRepository(api: GoogleMapsApi, rutaDao: RutaDao, routineDao: RoutineDao) =
-        RouteRepository(GoogleMapsRouteProvider(api), api, rutaDao, routineDao)
-
-    @Provides fun provideHistoryRepository(dao: RutaDao) = HistoryRepository(dao)
+        RouteRepository(OrsRouteProvider(), api, rutaDao, routineDao)
     @Provides fun provideFavoritesRepository(dao: RutaDao) = FavoritesRepository(dao)
     @Provides fun provideReminderRepository(dao: RutaDao) = ReminderRepository(dao)
     @Provides fun provideCalculateRouteUseCase(repo: RouteRepository) = CalculateRouteUseCase(repo)
     @Provides fun providePredictTrafficUseCase(repo: RouteRepository) = PredictTrafficUseCase(repo)
     @Provides fun provideSaveRouteHistoryUseCase(repo: HistoryRepository) = SaveRouteHistoryUseCase(repo)
     @Provides fun provideLocationUiMapper() = LocationUiMapper()
-
+    @Provides fun provideHistoryRepository(dao: RutaDao) = HistoryRepository(dao)
 }

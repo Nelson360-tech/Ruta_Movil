@@ -9,7 +9,9 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.widget.Button
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -46,9 +48,34 @@ class AsistenteVoz(private val activity: FragmentActivity) {
         }
         campoActual = campo
 
+        val contenedor = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(40, 20, 40, 20)
+            addView(campo)
+        }
+
+        // Sugerencias rápidas
+        val sugerencias = listOf(
+            "¿Hay incidencias en mi ruta?",
+            "¿Cuánto tardo?",
+            "¿Qué tiempo hace?",
+            "¿Cómo voy?"
+        )
+        sugerencias.forEach { texto ->
+            val boton = Button(activity).apply {
+                this.text = texto
+                textSize = 14f
+                setOnClickListener {
+                    campo.setText(texto)
+                    enviar(texto, obtenerContexto)
+                }
+            }
+            contenedor.addView(boton)
+        }
+
         AlertDialog.Builder(activity)
             .setTitle("Asistente")
-            .setView(campo)
+            .setView(contenedor)
             .setPositiveButton("Preguntar") { _, _ ->
                 val texto = campo.text.toString().trim()
                 if (texto.isEmpty()) {

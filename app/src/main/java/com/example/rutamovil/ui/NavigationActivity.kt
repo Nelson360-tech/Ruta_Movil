@@ -42,6 +42,7 @@ class NavigationActivity : AppCompatActivity() {
     private lateinit var textToSpeech: android.speech.tts.TextToSpeech
     private var mapView: MapView? = null
     private var locationOverlay: MyLocationNewOverlay? = null
+    private var miMarcadorUbicacion: Marker? = null
     private var traficoActual = 50
     private var traficoHistorico = 50
     private lateinit var destinationLatLng: LatLng
@@ -58,10 +59,8 @@ class NavigationActivity : AppCompatActivity() {
     private var destName: String = ""
     private var lastRouteCheck = 0L
 
-    // CAMBIO: true cuando el usuario ya está en la ruta y el mapa lo sigue
     private var siguiendoUsuario = false
 
-    // Incidencias DGT
     private lateinit var dgtIncidenciasApi: DgtIncidenciasApi
     private var incidenciasDgt: List<IncidenciaDgt> = emptyList()
     private val marcadoresIncidencias = mutableListOf<Marker>()
@@ -94,17 +93,8 @@ class NavigationActivity : AppCompatActivity() {
                 com.google.android.gms.location.LocationServices.getFusedLocationProviderClient(this)
 
             textToSpeech = android.speech.tts.TextToSpeech(this) { status ->
-                android.util.Log.e("VOZ", "Status TTS: $status")
                 if (status == android.speech.tts.TextToSpeech.SUCCESS) {
-                    val result = textToSpeech.setLanguage(java.util.Locale("es", "ES"))
-                    android.util.Log.e("VOZ", "Resultado idioma: $result")
-                    if (result == android.speech.tts.TextToSpeech.LANG_MISSING_DATA ||
-                        result == android.speech.tts.TextToSpeech.LANG_NOT_SUPPORTED
-                    ) {
-                        android.util.Log.e("VOZ", "❌ Español no soportado")
-                    } else {
-                        android.util.Log.e("VOZ", "✅ Español disponible")
-                    }
+                    textToSpeech.setLanguage(java.util.Locale("es", "ES"))
                 }
             }
 
@@ -131,7 +121,7 @@ class NavigationActivity : AppCompatActivity() {
             }
 
             val rutaDatabase = com.example.rutamovil.data.database.RutaDatabase.getInstance(this)
-            val routeProvider = com.example.rutamovil.data.provider.OsrmRouteProvider()
+            val routeProvider = com.example.rutamovil.data.provider.OrsRouteProvider()
             routeRepository = com.example.rutamovil.repository.RouteRepository(
                 routeProvider,
                 com.example.rutamovil.data.api.GoogleMapsApi(),
@@ -159,15 +149,14 @@ class NavigationActivity : AppCompatActivity() {
                 controller.setCenter(GeoPoint(originLatLng.latitude, originLatLng.longitude))
             }
 
-            // CAMBIO: sin enableFollowLocation()
-            locationOverlay = MyLocationNewOverlay(
-                GpsMyLocationProvider(this),
-                mapView
-            ).apply {
-                enableMyLocation()
-            }
-            mapView?.overlays?.add(locationOverlay)
-            android.util.Log.e("OSM_DEBUG", "LocationOverlay añadido, overlays totales: ${mapView?.overlays?.size}")
+            // Marcador azul propio de ubicación
+            miMarcadorUbicacion = crearMarcador(
+                mapView!!,
+                GeoPoint(originLatLng.latitude, originLatLng.longitude),
+                "Mi ubicación",
+                Color.parseColor("#2196F3")
+            )
+            mapView?.overlays?.add(miMarcadorUbicacion)
 
             mapView?.let { map ->
                 val osmPolyline = Polyline(map)
@@ -175,28 +164,23 @@ class NavigationActivity : AppCompatActivity() {
                 osmPolyline.outlinePaint.color = 0xFF0000FF.toInt()
                 osmPolyline.outlinePaint.strokeWidth = 12f
                 map.overlays.add(osmPolyline)
-                android.util.Log.e("OSM_DEBUG", "Polyline añadida: ${osmPolyline.actualPoints.size} puntos, overlays totales: ${map.overlays.size}")
 
-                // CAMBIO: origen verde y destino rojo
                 map.overlays.add(
                     crearMarcador(map, GeoPoint(originLatLng.latitude, originLatLng.longitude), originName, Color.parseColor("#2E7D32"))
                 )
                 map.overlays.add(
                     crearMarcador(map, GeoPoint(destLatLng.latitude, destLatLng.longitude), destName, Color.parseColor("#D32F2F"))
                 )
-                android.util.Log.e("OSM_DEBUG", "Marcadores añadidos, overlays totales: ${map.overlays.size}")
 
                 map.invalidate()
-                android.util.Log.e("OSM_DEBUG", "Mapa invalidado, overlays: ${map.overlays.size}")
 
-                // CAMBIO: encuadrar toda la ruta al abrir
                 if (polyline.size > 1) {
-                    map.post {
+                    map.postDelayed({
                         val box = BoundingBox.fromGeoPoints(
                             polyline.map { GeoPoint(it.latitude, it.longitude) }
                         )
                         map.zoomToBoundingBox(box, true, 100)
-                    }
+                    }, 300)
                 }
             }
 
@@ -244,7 +228,6 @@ class NavigationActivity : AppCompatActivity() {
         }
     }
 
-    // CAMBIO: marcador circular de color (sin depender de imágenes)
     private fun crearMarcador(map: MapView, punto: GeoPoint, titulo: String, color: Int): Marker {
         val tam = (28 * resources.displayMetrics.density).toInt()
         val circulo = GradientDrawable().apply {
@@ -409,7 +392,9 @@ class NavigationActivity : AppCompatActivity() {
     private fun updateCurrentPosition(location: android.location.Location) {
         val currentLatLng = LatLng(location.latitude, location.longitude)
 
-        // CAMBIO: solo seguimos al usuario cuando ya está cerca del inicio de la ruta
+        miMarcadorUbicacion?.position = GeoPoint(location.latitude, location.longitude)
+        mapView?.invalidate()
+
         if (!siguiendoUsuario && rutaPolyline.isNotEmpty() &&
             distancia(currentLatLng, rutaPolyline.first()) <= 150f
         ) {
@@ -461,7 +446,6 @@ class NavigationActivity : AppCompatActivity() {
                 findViewById<android.widget.TextView>(R.id.tvInstruction).text = translatedInstruction
                 speakInstruction(translatedInstruction)
 
-                // CAMBIO: solo hacemos zoom si estamos siguiendo al usuario
                 if (siguiendoUsuario) {
                     mapView?.controller?.setZoom(16.0)
                 }
@@ -498,14 +482,10 @@ class NavigationActivity : AppCompatActivity() {
         super.onStart()
         iniciarRefreshConsejos()
         mapView?.onResume()
-        // CAMBIO: sin enableFollowLocation()
-        locationOverlay?.enableMyLocation()
     }
 
     override fun onPause() {
         super.onPause()
-        locationOverlay?.disableFollowLocation()
-        locationOverlay?.disableMyLocation()
         mapView?.onPause()
     }
 
@@ -518,8 +498,6 @@ class NavigationActivity : AppCompatActivity() {
         if (requestCode == LOCATION_PERMISSION_REQUEST_CODE) {
             if (grantResults.isNotEmpty() && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 startLocationUpdates()
-                // CAMBIO: sin enableFollowLocation()
-                locationOverlay?.enableMyLocation()
             }
         }
     }
@@ -614,14 +592,14 @@ class NavigationActivity : AppCompatActivity() {
 
         mapView?.let { map ->
             map.overlays.clear()
-            // CAMBIO: sin enableFollowLocation()
-            locationOverlay = MyLocationNewOverlay(
-                GpsMyLocationProvider(this),
-                map
-            ).apply {
-                enableMyLocation()
-            }
-            map.overlays.add(locationOverlay)
+
+            miMarcadorUbicacion = crearMarcador(
+                map,
+                GeoPoint(destinationLatLng.latitude, destinationLatLng.longitude),
+                "Mi ubicación",
+                Color.parseColor("#2196F3")
+            )
+            map.overlays.add(miMarcadorUbicacion)
 
             val osmPolyline = Polyline(map)
             osmPolyline.setPoints(polyline.map { GeoPoint(it.latitude, it.longitude) })
@@ -629,7 +607,6 @@ class NavigationActivity : AppCompatActivity() {
             osmPolyline.outlinePaint.strokeWidth = 12f
             map.overlays.add(osmPolyline)
 
-            // CAMBIO: volvemos a poner el marcador de destino
             map.overlays.add(
                 crearMarcador(
                     map,

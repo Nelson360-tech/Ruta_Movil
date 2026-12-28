@@ -29,6 +29,7 @@ class OsrmRouteProvider : RouteProvider {
                 "?overview=full&geometries=polyline&steps=true"
 
         return@withContext try {
+            android.util.Log.e("OSRM", "URL: $url")
             val response = URL(url).readText()
             val json = JSONObject(response)
             val routes = json.optJSONArray("routes")
@@ -89,7 +90,7 @@ class OsrmRouteProvider : RouteProvider {
                 steps = steps
             )
         } catch (e: Exception) {
-            e.printStackTrace()
+            android.util.Log.e("OSRM", "ERROR: ${e.message}", e)
             null
         }
     }
