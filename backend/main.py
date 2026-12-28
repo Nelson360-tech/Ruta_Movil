@@ -1,6 +1,7 @@
 import os
 from typing import List, Optional
 
+import httpx
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -39,6 +40,14 @@ class Peticion(BaseModel):
     contexto: Optional[Contexto] = None
 
 
+class RutaPeticion(BaseModel):
+    origin_lat: float
+    origin_lng: float
+    dest_lat: float
+    dest_lng: float
+    mode: str = "driving"
+
+
 def texto_contexto(c: Optional[Contexto]) -> str:
     if c is None:
         return "Sin contexto de ruta."
@@ -75,3 +84,33 @@ async def asistente(p: Peticion, x_app_token: Optional[str] = Header(default=Non
     except ErrorIA as e:
         raise HTTPException(status_code=502, detail=str(e))
     return {"respuesta": respuesta}
+
+
+@app.post("/ruta")
+async def ruta(p: RutaPeticion):
+    perfil = {
+        "walking": "foot-walking",
+        "bicycling": "cycling-regular",
+    }.get(p.mode.lower(), "driving-car")
+
+    url = f"https://api.heigit.org/openrouteservice/v2/directions/{perfil}/geojson"
+    body = {
+        "coordinates": [
+            [p.origin_lng, p.origin_lat],
+            [p.dest_lng, p.dest_lat]
+        ],
+        "instructions": True,
+        "language": "es"
+    }
+    headers = {
+        "Authorization": os.getenv("ORS_API_KEY", ""),
+        "Content-Type": "application/json"
+    }
+
+    async with httpx.AsyncClient(timeout=20) as client:
+        r = await client.post(url, json=body, headers=headers)
+
+    if r.status_code != 200:
+        raise HTTPException(status_code=502, detail=f"ORS {r.status_code}: {r.text[:200]}")
+
+    return r.json()

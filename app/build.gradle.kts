@@ -23,10 +23,6 @@ android {
         versionCode = 1
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-        val orsKey = props.getProperty("ORS_API_KEY") ?: ""
-        buildConfigField("String", "ORS_API_KEY", "\"$orsKey\"")
-
     }
 
     buildFeatures {

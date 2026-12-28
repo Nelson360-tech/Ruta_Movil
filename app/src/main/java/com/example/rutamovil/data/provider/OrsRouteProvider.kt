@@ -1,6 +1,5 @@
 package com.example.rutamovil.data.provider
 
-import com.example.rutamovil.BuildConfig
 import com.example.rutamovil.domain.RouteProvider
 import com.example.rutamovil.domain.model.Location
 import com.example.rutamovil.domain.model.Route
@@ -11,7 +10,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONArray
 import org.json.JSONObject
 
 class OrsRouteProvider : RouteProvider {
@@ -26,28 +24,20 @@ class OrsRouteProvider : RouteProvider {
         mode: String
     ): Route? = withContext(Dispatchers.IO) {
 
-        val perfil = when (mode.lowercase()) {
-            "walking" -> "foot-walking"
-            "bicycling" -> "cycling-regular"
-            else -> "driving-car"
-        }
-
-        val url = "https://api.heigit.org/openrouteservice/v2/directions/$perfil/geojson"
+        val url = "http://10.0.2.2:8000/ruta"
 
         val body = """
         {
-          "coordinates": [
-            [${origin.lng}, ${origin.lat}],
-            [${destination.lng}, ${destination.lat}]
-          ],
-          "instructions": true,
-          "language": "es"
+          "origin_lat": ${origin.lat},
+          "origin_lng": ${origin.lng},
+          "dest_lat": ${destination.lat},
+          "dest_lng": ${destination.lng},
+          "mode": "$mode"
         }
         """.trimIndent()
 
         val request = Request.Builder()
             .url(url)
-            .addHeader("Authorization", BuildConfig.ORS_API_KEY)
             .addHeader("Content-Type", "application/json")
             .post(body.toRequestBody("application/json".toMediaType()))
             .build()

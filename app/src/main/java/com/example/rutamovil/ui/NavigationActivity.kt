@@ -23,7 +23,6 @@ import com.example.rutamovil.data.models.Consejo
 import com.example.rutamovil.data.IncidenciaDgt
 import com.example.rutamovil.data.api.DgtIncidenciasApi
 import org.osmdroid.config.Configuration
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
@@ -143,11 +142,12 @@ class NavigationActivity : AppCompatActivity() {
             val destLatLng = LatLng(destLat, destLng)
 
             mapView = findViewById<MapView>(R.id.mapContainer).apply {
-                setTileSource(TileSourceFactory.MAPNIK)
+                setTileSource(com.example.rutamovil.ui.controllers.CartoTileSource("cb1_5wpc_1_422d40db356359f5dfff7db3"))
                 setMultiTouchControls(true)
                 controller.setZoom(14.0)
                 controller.setCenter(GeoPoint(originLatLng.latitude, originLatLng.longitude))
             }
+
 
             // Marcador azul propio de ubicación
             miMarcadorUbicacion = crearMarcador(

@@ -51,12 +51,12 @@ import com.google.android.gms.maps.model.LatLng
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.*
 import org.osmdroid.config.Configuration
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.views.MapView
 import java.util.Calendar
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
+import com.example.rutamovil.ui.controllers.CartoTileSource
 
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
@@ -233,11 +233,10 @@ class MainActivity : FragmentActivity() {
                 intent.putExtra("distance", it.distance)
                 intent.putExtra("duration", it.duration)
 
-                val polylineList = ArrayList<ArrayList<Double>>()
-                it.polyline.forEach { latLng ->
-                    polylineList.add(arrayListOf(latLng.latitude, latLng.longitude))
-                }
-                intent.putExtra("polyline", polylineList)
+                val polylineLat = DoubleArray(it.polyline.size) { i -> it.polyline[i].latitude }
+                val polylineLng = DoubleArray(it.polyline.size) { i -> it.polyline[i].longitude }
+                intent.putExtra("polyline_lat", polylineLat)
+                intent.putExtra("polyline_lng", polylineLng)
 
                 val stepsList = ArrayList<HashMap<String, Any>>()
                 it.steps.forEach { step ->
@@ -452,10 +451,8 @@ class MainActivity : FragmentActivity() {
             context = this,
             fusedLocationClient = fusedLocationClient,
             onLocationResult = { latLng ->
-                // Guardamos siempre la ubicación GPS (para el botón 📍)
                 autocompleteController.ubicacionActual = latLng
 
-                // Solo se usa como origen si está en modo "Mi ubicación"
                 if (autocompleteController.modoMiUbicacion) {
                     originLatLng = latLng
                     mapController.moveCamera(latLng, 15f)
@@ -467,7 +464,6 @@ class MainActivity : FragmentActivity() {
                 }
             },
             onError = {
-                // El fallback a Madrid solo si está en modo "Mi ubicación"
                 if (autocompleteController.modoMiUbicacion) {
                     if (::mapManager.isInitialized) {
                         Toast.makeText(this, "No se pudo obtener ubicación. Usando Madrid", Toast.LENGTH_LONG).show()
@@ -484,9 +480,9 @@ class MainActivity : FragmentActivity() {
             locationHelper.getLastLocation()
         }
 
-        // Configurar MapView de osmdroid
+        // Configurar MapView de osmdroid con Carto Voyager + clave
         mapView = findViewById(R.id.mapContainer)
-        mapView.setTileSource(TileSourceFactory.MAPNIK)
+        mapView.setTileSource(CartoTileSource("cb1_5wpc_1_422d40db356359f5dfff7db3"))
         mapView.setMultiTouchControls(true)
 
         mapController = MapController(mapView)
