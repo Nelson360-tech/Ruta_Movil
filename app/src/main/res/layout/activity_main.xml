@@ -114,6 +114,7 @@
                 <Button android:id="@+id/btnCompartir" android:layout_width="48dp" android:layout_height="48dp" android:text="📱" android:backgroundTint="@color/design_default_color_primary" android:layout_marginBottom="4dp" android:contentDescription="Compartir"/>
                 <Button android:id="@+id/btnProgramarRecordatorio" android:layout_width="48dp" android:layout_height="48dp" android:text="⏰" android:backgroundTint="@color/design_default_color_primary" android:layout_marginBottom="4dp" android:contentDescription="Recordatorio"/>
                 <Button android:id="@+id/btnSettings" android:layout_width="48dp" android:layout_height="48dp" android:text="⚙️" android:backgroundTint="@color/design_default_color_primary" android:layout_marginBottom="4dp" android:contentDescription="Ajustes"/>
+                <Button android:id="@+id/btnAsistente" android:layout_width="48dp" android:layout_height="48dp" android:text="🤖" android:backgroundTint="@color/design_default_color_primary" android:layout_marginBottom="4dp" android:contentDescription="Asistente"/>
                 <Button android:id="@+id/btnVerHistorial" android:layout_width="48dp" android:layout_height="48dp" android:text="📜" android:backgroundTint="@color/design_default_color_primary" android:contentDescription="Historial"/>
             </LinearLayout>
         </FrameLayout>

@@ -1,0 +1,77 @@
+import os
+from typing import List, Optional
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+from fastapi import FastAPI, Header, HTTPException
+from pydantic import BaseModel
+
+from proveedores import ErrorIA, obtener_proveedor
+
+app = FastAPI(title="Ruta Móvil - Asistente")
+ia = obtener_proveedor()
+
+SISTEMA = (
+    "Eres el asistente de voz de una app de navegación llamada Ruta Móvil. "
+    "Hablas en español de España, de forma natural y cercana. "
+    "Responde en 1 o 2 frases cortas, pensadas para ser escuchadas mientras "
+    "el usuario se desplaza: sin listas, sin markdown, sin emojis. "
+    "Usa solo los datos del contexto. No tienes tráfico en tiempo real: solo "
+    "conoces la duración estimada de la ruta y las incidencias de la DGT que "
+    "aparezcan en el contexto. Si te preguntan algo que no está ahí, dilo con "
+    "honestidad y no inventes tráfico, horarios ni incidencias."
+)
+
+
+class Contexto(BaseModel):
+    origen: Optional[str] = None
+    destino: Optional[str] = None
+    modo: Optional[str] = None
+    duracion_min: Optional[int] = None
+    distancia: Optional[str] = None
+    incidencias: List[str] = []
+
+
+class Peticion(BaseModel):
+    mensaje: str
+    contexto: Optional[Contexto] = None
+
+
+def texto_contexto(c: Optional[Contexto]) -> str:
+    if c is None:
+        return "Sin contexto de ruta."
+    lineas = []
+    if c.origen:
+        lineas.append(f"Origen: {c.origen}")
+    if c.destino:
+        lineas.append(f"Destino: {c.destino}")
+    if c.modo:
+        lineas.append(f"Modo: {c.modo}")
+    if c.duracion_min is not None:
+        lineas.append(f"Duración estimada: {c.duracion_min} min")
+    if c.distancia:
+        lineas.append(f"Distancia: {c.distancia}")
+    if c.incidencias:
+        lineas.append("Incidencias en la ruta: " + "; ".join(c.incidencias))
+    return "\n".join(lineas) or "Sin contexto de ruta."
+
+
+@app.get("/salud")
+def salud():
+    return {"ok": True}
+
+
+@app.post("/asistente")
+async def asistente(p: Peticion, x_app_token: Optional[str] = Header(default=None)):
+    token = os.getenv("APP_TOKEN")
+    if token and x_app_token != token:
+        raise HTTPException(status_code=401, detail="No autorizado")
+
+    mensaje = f"Contexto:\n{texto_contexto(p.contexto)}\n\nUsuario: {p.mensaje}"
+    try:
+        respuesta = await ia.responder(SISTEMA, mensaje)
+    except ErrorIA as e:
+        raise HTTPException(status_code=502, detail=str(e))
+    return {"respuesta": respuesta}

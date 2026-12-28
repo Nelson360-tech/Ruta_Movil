@@ -102,6 +102,10 @@ class MainActivity : FragmentActivity() {
     private var refreshJob: Job? = null
     private lateinit var tvConsejo: TextView
     private var destName: String = ""
+    private lateinit var asistente: AsistenteVoz
+    private var ultimaDuracionMin: Int? = null
+    private var ultimaDistancia: String? = null
+    private var ultimaPolyline: List<LatLng> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -116,6 +120,7 @@ class MainActivity : FragmentActivity() {
 
         permissionHelper = PermissionHelper(this)
         shareUseCase = ShareUseCase(this)
+        asistente = AsistenteVoz(this)
 
         permissionHelper.checkNotificationPermission(NOTIFICATION_PERMISSION_REQUEST_CODE) {}
 
@@ -206,6 +211,9 @@ class MainActivity : FragmentActivity() {
         routeViewModel.routeResult.observe(this) { route ->
             route?.let {
                 destName = it.destinationName
+                ultimaDuracionMin = it.duration.split(" ")[0].toIntOrNull()
+                ultimaDistancia = it.distance
+                ultimaPolyline = it.polyline.map { p -> LatLng(p.latitude, p.longitude) }
                 lifecycleScope.launch {
                     val consejos = supabaseRepository.obtenerConsejos(it.destinationName)
                     actualizarUIConsejos(consejos, tvConsejo, dotVerde)
@@ -225,10 +233,11 @@ class MainActivity : FragmentActivity() {
                 intent.putExtra("distance", it.distance)
                 intent.putExtra("duration", it.duration)
 
-                val polylineLat = DoubleArray(it.polyline.size) { i -> it.polyline[i].latitude }
-                val polylineLng = DoubleArray(it.polyline.size) { i -> it.polyline[i].longitude }
-                intent.putExtra("polyline_lat", polylineLat)
-                intent.putExtra("polyline_lng", polylineLng)
+                val polylineList = ArrayList<ArrayList<Double>>()
+                it.polyline.forEach { latLng ->
+                    polylineList.add(arrayListOf(latLng.latitude, latLng.longitude))
+                }
+                intent.putExtra("polyline", polylineList)
 
                 val stepsList = ArrayList<HashMap<String, Any>>()
                 it.steps.forEach { step ->
@@ -407,16 +416,46 @@ class MainActivity : FragmentActivity() {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
 
+        findViewById<Button>(R.id.btnAsistente).setOnClickListener {
+            asistente.preguntar {
+                val hayRuta = destinationLatLng != null && ultimaPolyline.isNotEmpty()
+                val incidencias: List<String> = if (hayRuta) {
+                    try {
+                        val db = com.example.rutamovil.data.database.RutaDatabase.getInstance(this@MainActivity)
+                        val api = com.example.rutamovil.data.api.DgtIncidenciasApi(
+                            db.incidenciaDao(), applicationContext
+                        )
+                        val todas = api.descargarIncidencias()
+                        withContext(Dispatchers.Default) {
+                            IncidenciasRuta.describirEnRuta(todas, ultimaPolyline)
+                        }
+                    } catch (e: Exception) {
+                        emptyList()
+                    }
+                } else {
+                    emptyList()
+                }
+                com.example.rutamovil.data.api.ContextoAsistente(
+                    origen = originNameText,
+                    destino = destinationNameText.takeIf { destinationLatLng != null },
+                    modo = currentMode,
+                    duracionMin = if (hayRuta) ultimaDuracionMin else null,
+                    distancia = if (hayRuta) ultimaDistancia else null,
+                    incidencias = incidencias
+                )
+            }
+        }
+
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(this)
 
         locationHelper = LocationHelper(
             context = this,
             fusedLocationClient = fusedLocationClient,
             onLocationResult = { latLng ->
-                // CAMBIO: guardamos siempre la ubicación GPS (para el botón 📍)
+                // Guardamos siempre la ubicación GPS (para el botón 📍)
                 autocompleteController.ubicacionActual = latLng
 
-                // CAMBIO: solo se usa como origen si está en modo "Mi ubicación"
+                // Solo se usa como origen si está en modo "Mi ubicación"
                 if (autocompleteController.modoMiUbicacion) {
                     originLatLng = latLng
                     mapController.moveCamera(latLng, 15f)
@@ -428,7 +467,7 @@ class MainActivity : FragmentActivity() {
                 }
             },
             onError = {
-                // CAMBIO: el fallback a Madrid solo si está en modo "Mi ubicación"
+                // El fallback a Madrid solo si está en modo "Mi ubicación"
                 if (autocompleteController.modoMiUbicacion) {
                     if (::mapManager.isInitialized) {
                         Toast.makeText(this, "No se pudo obtener ubicación. Usando Madrid", Toast.LENGTH_LONG).show()
@@ -498,6 +537,7 @@ class MainActivity : FragmentActivity() {
 
     override fun onDestroy() {
         refreshJob?.cancel()
+        asistente.cerrar()
         super.onDestroy()
     }
 
