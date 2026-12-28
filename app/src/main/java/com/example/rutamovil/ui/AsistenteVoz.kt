@@ -1,9 +1,18 @@
 package com.example.rutamovil.ui
 
+import android.Manifest
 import android.app.AlertDialog
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.widget.EditText
 import android.widget.Toast
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.example.rutamovil.data.api.AsistenteClient
@@ -16,6 +25,10 @@ class AsistenteVoz(private val activity: FragmentActivity) {
     private val cliente = AsistenteClient()
     private var tts: TextToSpeech? = null
     private var ttsListo = false
+    private var recognizer: SpeechRecognizer? = null
+    private var campoActual: EditText? = null
+
+    private val CODIGO_PERMISO_MIC = 200
 
     init {
         tts = TextToSpeech(activity) { estado ->
@@ -31,6 +44,8 @@ class AsistenteVoz(private val activity: FragmentActivity) {
             hint = "Pregúntame algo..."
             setPadding(40, 40, 40, 40)
         }
+        campoActual = campo
+
         AlertDialog.Builder(activity)
             .setTitle("Asistente")
             .setView(campo)
@@ -42,8 +57,65 @@ class AsistenteVoz(private val activity: FragmentActivity) {
                     enviar(texto, obtenerContexto)
                 }
             }
+            .setNeutralButton("Hablar") { _, _ ->
+                pedirMicrofonoYEscuchar(obtenerContexto)
+            }
             .setNegativeButton("Cancelar", null)
             .show()
+    }
+
+    private fun pedirMicrofonoYEscuchar(obtenerContexto: suspend () -> ContextoAsistente) {
+        if (ContextCompat.checkSelfPermission(
+                activity,
+                Manifest.permission.RECORD_AUDIO
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(
+                activity,
+                arrayOf(Manifest.permission.RECORD_AUDIO),
+                CODIGO_PERMISO_MIC
+            )
+            Toast.makeText(activity, "Concede el micrófono y vuelve a pulsar Hablar", Toast.LENGTH_LONG).show()
+        } else {
+            escuchar(obtenerContexto)
+        }
+    }
+
+    private fun escuchar(obtenerContexto: suspend () -> ContextoAsistente) {
+        recognizer?.destroy()
+        recognizer = SpeechRecognizer.createSpeechRecognizer(activity).apply {
+            setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) {
+                    Toast.makeText(activity, "Escuchando...", Toast.LENGTH_SHORT).show()
+                }
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() {}
+                override fun onError(error: Int) {
+                    Toast.makeText(activity, "No te he entendido", Toast.LENGTH_SHORT).show()
+                }
+                override fun onResults(results: Bundle?) {
+                    val texto = results
+                        ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                        ?.firstOrNull()
+                        .orEmpty()
+                    if (texto.isNotBlank()) {
+                        campoActual?.setText(texto)
+                        enviar(texto, obtenerContexto)
+                    }
+                }
+                override fun onPartialResults(partialResults: Bundle?) {}
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            })
+        }
+
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Habla ahora")
+        }
+        recognizer?.startListening(intent)
     }
 
     private fun enviar(texto: String, obtenerContexto: suspend () -> ContextoAsistente) {
@@ -72,6 +144,7 @@ class AsistenteVoz(private val activity: FragmentActivity) {
     }
 
     fun cerrar() {
+        recognizer?.destroy()
         tts?.stop()
         tts?.shutdown()
     }

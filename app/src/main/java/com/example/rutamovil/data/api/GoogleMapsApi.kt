@@ -12,7 +12,7 @@ import kotlinx.coroutines.withContext
 class GoogleMapsApi {
 
     // Clave con Routes API y Maps SDK for Android autorizados
-    private val apiKey = com.example.rutamovil.BuildConfig.MAPS_API_KEY
+    private val apiKey = ""
     private val client = OkHttpClient()
 
     suspend fun getDirections(
