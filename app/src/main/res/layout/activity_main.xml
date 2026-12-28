@@ -15,8 +15,35 @@
             android:text="Ruta Móvil"
             android:textSize="20sp"
             android:textStyle="bold"
+            android:layout_gravity="center_horizontal" />
+
+        <!-- Indicador: punto verde + texto (debajo del título) -->
+        <LinearLayout
+            android:id="@+id/layoutConsejos"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
-            android:layout_marginBottom="8dp" />
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="12dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <View
+                android:id="@+id/dotVerde"
+                android:layout_width="12dp"
+                android:layout_height="12dp"
+                android:background="@drawable/ic_green_dot"
+                android:layout_marginEnd="8dp" />
+
+            <TextView
+                android:id="@+id/tvConsejo"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Sin incidencias"
+                android:textColor="#4CAF50"
+                android:textSize="14sp" />
+
+        </LinearLayout>
 
         <TextView
             android:layout_width="wrap_content"
@@ -61,6 +88,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent" />
 
+            <!-- Modos de transporte con fondo blanco para que se lean -->
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -68,54 +96,26 @@
                 android:orientation="horizontal"
                 android:layout_marginBottom="8dp">
 
-                <Button android:id="@+id/btnDriving" android:layout_width="48dp" android:layout_height="48dp" android:text="🚗" android:background="@drawable/boton_transparente" android:layout_marginHorizontal="4dp"/>
-                <Button android:id="@+id/btnWalking" android:layout_width="48dp" android:layout_height="48dp" android:text="🚶" android:background="@drawable/boton_transparente" android:layout_marginHorizontal="4dp"/>
-                <Button android:id="@+id/btnBicycling" android:layout_width="48dp" android:layout_height="48dp" android:text="🚲" android:background="@drawable/boton_transparente" android:layout_marginHorizontal="4dp"/>
-                <Button android:id="@+id/btnTransit" android:layout_width="48dp" android:layout_height="48dp" android:text="🚌" android:background="@drawable/boton_transparente" android:layout_marginHorizontal="4dp"/>
+                <Button android:id="@+id/btnDriving" android:layout_width="48dp" android:layout_height="48dp" android:text="🚗" android:textSize="20sp" android:background="@drawable/boton_transparente" android:layout_marginHorizontal="4dp" android:contentDescription="Coche"/>
+                <Button android:id="@+id/btnWalking" android:layout_width="48dp" android:layout_height="48dp" android:text="🚶" android:textSize="20sp" android:background="@drawable/boton_transparente" android:layout_marginHorizontal="4dp" android:contentDescription="A pie"/>
+                <Button android:id="@+id/btnBicycling" android:layout_width="48dp" android:layout_height="48dp" android:text="🚲" android:textSize="20sp" android:background="@drawable/boton_transparente" android:layout_marginHorizontal="4dp" android:contentDescription="Bici"/>
+                <Button android:id="@+id/btnTransit" android:layout_width="48dp" android:layout_height="48dp" android:text="🚌" android:textSize="20sp" android:background="@drawable/boton_transparente" android:layout_marginHorizontal="4dp" android:contentDescription="Transporte público"/>
             </LinearLayout>
 
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_gravity="bottom|end"
+                android:layout_gravity="top|end"
                 android:orientation="vertical"
                 android:layout_margin="8dp">
 
-                <Button android:id="@+id/btnGuardarRuta" android:layout_width="48dp" android:layout_height="48dp" android:text="⭐" android:backgroundTint="@color/design_default_color_primary" android:layout_marginBottom="4dp"/>
-                <Button android:id="@+id/btnVerFavoritas" android:layout_width="48dp" android:layout_height="48dp" android:text="📋" android:backgroundTint="@color/design_default_color_primary" android:layout_marginBottom="4dp"/>
-                <Button android:id="@+id/btnCompartir" android:layout_width="48dp" android:layout_height="48dp" android:text="📱" android:backgroundTint="@color/design_default_color_primary" android:layout_marginBottom="4dp"/>
-                <Button android:id="@+id/btnProgramarRecordatorio" android:layout_width="48dp" android:layout_height="48dp" android:text="⏰" android:backgroundTint="@color/design_default_color_primary" android:layout_marginBottom="4dp"/>
-                <Button android:id="@+id/btnSettings" android:layout_width="48dp" android:layout_height="48dp" android:text="⚙️" android:backgroundTint="@color/design_default_color_primary" android:layout_marginBottom="4dp"/>
-                <Button android:id="@+id/btnVerHistorial" android:layout_width="48dp" android:layout_height="48dp" android:text="📜" android:backgroundTint="@color/design_default_color_primary"/>
+                <Button android:id="@+id/btnGuardarRuta" android:layout_width="48dp" android:layout_height="48dp" android:text="⭐" android:backgroundTint="@color/design_default_color_primary" android:layout_marginBottom="4dp" android:contentDescription="Guardar ruta"/>
+                <Button android:id="@+id/btnVerFavoritas" android:layout_width="48dp" android:layout_height="48dp" android:text="📋" android:backgroundTint="@color/design_default_color_primary" android:layout_marginBottom="4dp" android:contentDescription="Favoritas"/>
+                <Button android:id="@+id/btnCompartir" android:layout_width="48dp" android:layout_height="48dp" android:text="📱" android:backgroundTint="@color/design_default_color_primary" android:layout_marginBottom="4dp" android:contentDescription="Compartir"/>
+                <Button android:id="@+id/btnProgramarRecordatorio" android:layout_width="48dp" android:layout_height="48dp" android:text="⏰" android:backgroundTint="@color/design_default_color_primary" android:layout_marginBottom="4dp" android:contentDescription="Recordatorio"/>
+                <Button android:id="@+id/btnSettings" android:layout_width="48dp" android:layout_height="48dp" android:text="⚙️" android:backgroundTint="@color/design_default_color_primary" android:layout_marginBottom="4dp" android:contentDescription="Ajustes"/>
+                <Button android:id="@+id/btnVerHistorial" android:layout_width="48dp" android:layout_height="48dp" android:text="📜" android:backgroundTint="@color/design_default_color_primary" android:contentDescription="Historial"/>
             </LinearLayout>
         </FrameLayout>
-    </LinearLayout>
-
-    <!-- Indicador: punto verde + texto -->
-    <LinearLayout
-        android:id="@+id/layoutConsejos"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top|end"
-        android:layout_margin="16dp"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:padding="16dp">
-
-        <View
-            android:id="@+id/dotVerde"
-            android:layout_width="12dp"
-            android:layout_height="12dp"
-            android:background="@drawable/ic_green_dot"
-            android:layout_marginEnd="8dp"/>
-
-        <TextView
-            android:id="@+id/tvConsejo"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Sin incidencias"
-            android:textColor="#4CAF50"
-            android:textSize="14sp"/>
-
     </LinearLayout>
 </FrameLayout>

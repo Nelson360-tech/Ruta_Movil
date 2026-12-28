@@ -1,5 +1,7 @@
 package com.example.rutamovil.usecases.route
 
+import android.os.Handler
+import android.os.Looper
 import com.google.android.gms.maps.model.LatLng
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -7,7 +9,8 @@ import org.json.JSONObject
 
 class CalculateDurationUseCase {
 
-    private val apiKey = "AIzaSyDHoqpEI3ostYd2DRlkZI5twBv_VsOj3VQ"
+    private val client = OkHttpClient()
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     operator fun invoke(
         origin: LatLng,
@@ -15,37 +18,41 @@ class CalculateDurationUseCase {
         mode: String,
         callback: (Int?) -> Unit
     ) {
-        val url = "https://maps.googleapis.com/maps/api/directions/json?" +
-                "origin=${origin.latitude},${origin.longitude}&" +
-                "destination=${destination.latitude},${destination.longitude}&" +
-                "mode=$mode&departure_time=now&traffic_model=best_guess&key=$apiKey"
+        val profile = when (mode.lowercase()) {
+            "walking" -> "foot"
+            "bicycling" -> "bike"
+            else -> "driving"
+        }
+
+        val url = "https://router.project-osrm.org/route/v1/$profile/" +
+                "${origin.longitude},${origin.latitude};" +
+                "${destination.longitude},${destination.latitude}" +
+                "?overview=false"
 
         Thread {
-            try {
-                val client = OkHttpClient()
+            val minutos: Int? = try {
                 val request = Request.Builder().url(url).build()
-                val response = client.newCall(request).execute()
-                val responseBody = response.body?.string()
-
-                if (responseBody != null) {
-                    val json = JSONObject(responseBody)
-                    val routes = json.getJSONArray("routes")
-                    if (routes.length() > 0) {
-                        val duration = routes.getJSONObject(0)
-                            .getJSONArray("legs")
-                            .getJSONObject(0)
-                            .getJSONObject("duration")
-                            .getInt("value") / 60
-
-                        callback(duration)
+                client.newCall(request).execute().use { response ->
+                    val body = response.body?.string()
+                    if (!response.isSuccessful || body == null) {
+                        null
                     } else {
-                        callback(null)
+                        val routes = JSONObject(body).optJSONArray("routes")
+                        if (routes != null && routes.length() > 0) {
+                            (routes.getJSONObject(0).getDouble("duration") / 60.0)
+                                .toInt()
+                                .coerceAtLeast(1)
+                        } else {
+                            null
+                        }
                     }
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
-                callback(null)
+                null
             }
+
+            mainHandler.post { callback(minutos) }
         }.start()
     }
 }
