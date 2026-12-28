@@ -16,19 +16,23 @@ import android.widget.Toast
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentManager
 import com.google.android.gms.maps.model.LatLng
-import com.google.android.libraries.places.api.Places
-import com.google.android.libraries.places.api.model.AutocompleteSessionToken
-import com.google.android.libraries.places.api.model.Place
-import com.google.android.libraries.places.api.net.FetchPlaceRequest
-import com.google.android.libraries.places.api.net.FindAutocompletePredictionsRequest
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
+import java.net.URLEncoder
 
 class AutocompleteController(
     private val activity: FragmentActivity,
     private val fragmentManager: FragmentManager,
     private val onPlaceSelected: (LatLng, String, Boolean) -> Unit
 ) {
-    private val placesClient by lazy { Places.createClient(activity) }
     private val handler = Handler(Looper.getMainLooper())
+    private val client = OkHttpClient()
+    private val scope = CoroutineScope(Dispatchers.Main)
 
     private fun dp(value: Int): Int =
         (value * activity.resources.displayMetrics.density).toInt()
@@ -53,60 +57,32 @@ class AutocompleteController(
             )
         )
 
-        var token = AutocompleteSessionToken.newInstance()
         var ignoreChange = false
         var pending: Runnable? = null
 
-        fun selectPlace(placeId: String, text: String) {
-            suggestions.removeAllViews()
-            ignoreChange = true
-            input.setText(text)
-            ignoreChange = false
-            val imm = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-            imm.hideSoftInputFromWindow(input.windowToken, 0)
-
-            val request = FetchPlaceRequest.builder(
-                placeId,
-                listOf(Place.Field.ID, Place.Field.NAME, Place.Field.LAT_LNG)
-            ).setSessionToken(token).build()
-
-            placesClient.fetchPlace(request)
-                .addOnSuccessListener { response ->
-                    val place = response.place
-                    place.latLng?.let { onPlaceSelected(it, place.name ?: text, isOrigin) }
-                    token = AutocompleteSessionToken.newInstance()
-                }
-                .addOnFailureListener { e ->
-                    Log.e("PLACES_ERR", "fetchPlace: ${e.message}")
-                    Toast.makeText(activity, "Error: ${e.message}", Toast.LENGTH_LONG).show()
-                }
-        }
-
         fun search(query: String) {
-            val request = FindAutocompletePredictionsRequest.builder()
-                .setQuery(query)
-                .setSessionToken(token)
-                .build()
-            placesClient.findAutocompletePredictions(request)
-                .addOnSuccessListener { response ->
-                    suggestions.removeAllViews()
-                    response.autocompletePredictions.take(5).forEach { p ->
-                        val item = TextView(activity).apply {
-                            text = p.getFullText(null)
-                            textSize = 15f
-                            setPadding(dp(8), dp(10), dp(8), dp(10))
-                            setBackgroundColor(0xFFF5F5F5.toInt())
-                            setOnClickListener {
-                                selectPlace(p.placeId, p.getPrimaryText(null).toString())
-                            }
+            scope.launch {
+                val results = withContext(Dispatchers.IO) { photonSearch(query) }
+                suggestions.removeAllViews()
+                results.take(5).forEach { r ->
+                    val item = TextView(activity).apply {
+                        text = r.displayName
+                        textSize = 15f
+                        setPadding(dp(8), dp(10), dp(8), dp(10))
+                        setBackgroundColor(0xFFF5F5F5.toInt())
+                        setOnClickListener {
+                            ignoreChange = true
+                            input.setText(r.displayName)
+                            ignoreChange = false
+                            suggestions.removeAllViews()
+                            val imm = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                            imm.hideSoftInputFromWindow(input.windowToken, 0)
+                            onPlaceSelected(r.latLng, r.displayName, isOrigin)
                         }
-                        suggestions.addView(item)
                     }
+                    suggestions.addView(item)
                 }
-                .addOnFailureListener { e ->
-                    Log.e("PLACES_ERR", "autocomplete: ${e.message}")
-                    Toast.makeText(activity, "Error: ${e.message}", Toast.LENGTH_LONG).show()
-                }
+            }
         }
 
         input.addTextChangedListener(object : TextWatcher {
@@ -125,4 +101,50 @@ class AutocompleteController(
             }
         })
     }
+
+    private data class PhotonResult(val displayName: String, val latLng: LatLng)
+
+    private fun photonSearch(query: String): List<PhotonResult> {
+        return try {
+            android.util.Log.e("PHOTON", "Buscando: $query")
+
+            val encoded = URLEncoder.encode(query, "UTF-8")
+            val url = "https://photon.komoot.io/api/?q=$encoded&limit=5"
+            val request = Request.Builder()
+                .url(url)
+                .addHeader("User-Agent", "RutaMovil/1.0 (contacto@rutamovil.com)")
+                .build()
+            val response = client.newCall(request).execute()
+            val body = response.body?.string() ?: return emptyList()
+
+            android.util.Log.e("PHOTON", "HTTP ${response.code} - body: ${body.take(300)}")
+
+            val json = JSONObject(body)
+            val features = json.optJSONArray("features") ?: return emptyList()
+            val out = mutableListOf<PhotonResult>()
+            for (i in 0 until features.length()) {
+                val f = features.getJSONObject(i)
+                val props = f.optJSONObject("properties")
+                val geom = f.optJSONObject("geometry")
+                val coords = geom?.optJSONArray("coordinates")
+                val lon = coords?.optDouble(0, 0.0) ?: 0.0
+                val lat = coords?.optDouble(1, 0.0) ?: 0.0
+                val name = props?.optString("name", "") ?: ""
+                val street = props?.optString("street", "") ?: ""
+                val city = props?.optString("city", "") ?: ""
+                val display = listOf(name, street, city).filter { it.isNotBlank() }.joinToString(", ")
+                    .ifBlank { name }
+                if (display.isNotBlank()) {
+                    out.add(PhotonResult(display, LatLng(lat, lon)))
+                }
+            }
+
+            android.util.Log.e("PHOTON", "Resultados: ${out.size}")
+            out
+        } catch (e: Exception) {
+            android.util.Log.e("PHOTON", "Error: ${e.message}")
+            emptyList()
+        }
+    }
+
 }

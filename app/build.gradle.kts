@@ -17,7 +17,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.example.rutamovil"
+        applicationId = "com.rutamovil.app"
         minSdk = 21
         targetSdk = 35
         versionCode = 1
@@ -116,4 +116,7 @@ dependencies {
     // --- Supabase ---
     implementation("io.github.jan-tennert.supabase:postgrest-kt:2.0.0")
     implementation("io.ktor:ktor-client-android:2.3.0")
+
+    // --- OpenStreetMap ---
+    implementation("org.osmdroid:osmdroid-android:6.1.20")
 }

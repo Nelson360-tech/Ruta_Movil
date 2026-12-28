@@ -6,6 +6,7 @@ import com.example.rutamovil.domain.model.Route
 import com.example.rutamovil.domain.model.RouteStep
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.net.URL
 
 class OsrmRouteProvider : RouteProvider {
@@ -17,69 +18,96 @@ class OsrmRouteProvider : RouteProvider {
         destinationName: String,
         mode: String
     ): Route? = withContext(Dispatchers.IO) {
-        // OSRM solo soporta driving, walking, cycling
-        val profile = when (mode) {
+        val profile = when (mode.lowercase()) {
             "walking" -> "foot"
             "bicycling" -> "bike"
-            else -> "car"
+            else -> "driving"
         }
 
-        val url = "http://router.project-osrm.org/route/v1/$profile/${origin.lng},${origin.lat};${destination.lng},${destination.lat}?overview=full&steps=true"
+        val url = "https://router.project-osrm.org/route/v1/$profile/" +
+                "${origin.lng},${origin.lat};${destination.lng},${destination.lat}" +
+                "?overview=full&geometries=polyline&steps=true"
 
         return@withContext try {
             val response = URL(url).readText()
-            val json = org.json.JSONObject(response)
-            val routes = json.getJSONArray("routes")
-            if (routes.length() == 0) return@withContext null
+            val json = JSONObject(response)
+            val routes = json.optJSONArray("routes")
+            if (routes == null || routes.length() == 0) return@withContext null
 
-            val route = routes.getJSONObject(0)
-            val legs = route.getJSONArray("legs").getJSONObject(0)
+            val routeObj = routes.getJSONObject(0)
+            val legs = routeObj.getJSONArray("legs")
+            if (legs.length() == 0) return@withContext null
 
-            val distance = legs.getJSONObject("distance").getInt("value") / 1000.0
-            val duration = legs.getJSONObject("duration").getInt("value") / 60
+            val leg = legs.getJSONObject(0)
+            val distanceMeters = leg.optDouble("distance", 0.0)
+            val durationSeconds = leg.optDouble("duration", 0.0)
 
-            // Extraer steps
-            val stepsArray = legs.getJSONArray("steps")
+            val distanceText = if (distanceMeters >= 1000) {
+                "%.1f km".format(distanceMeters / 1000.0)
+            } else {
+                "${distanceMeters.toInt()} m"
+            }
+            val durationText = "${(durationSeconds / 60.0).toInt().coerceAtLeast(1)} min"
+
+            // Steps
             val steps = mutableListOf<RouteStep>()
-            for (i in 0 until stepsArray.length()) {
-                val step = stepsArray.getJSONObject(i)
-                steps.add(
-                    RouteStep(
-                        instruction = step.getString("name") ?: "Continúa",
-                        distanceMeters = step.getJSONObject("distance").getInt("value"),
-                        durationSeconds = step.getJSONObject("duration").getInt("value"),
-                        startLocation = Location(
-                            step.getJSONObject("geometry").getJSONArray("coordinates").getJSONArray(0).getDouble(1),
-                            step.getJSONObject("geometry").getJSONArray("coordinates").getJSONArray(0).getDouble(0)
-                        ),
-                        endLocation = Location(
-                            step.getJSONObject("geometry").getJSONArray("coordinates").getJSONArray(1).getDouble(1),
-                            step.getJSONObject("geometry").getJSONArray("coordinates").getJSONArray(1).getDouble(0)
-                        ),
-                        maneuver = step.getString("maneuver")
+            val stepsArray = leg.optJSONArray("steps")
+            if (stepsArray != null) {
+                for (i in 0 until stepsArray.length()) {
+                    val step = stepsArray.getJSONObject(i)
+                    val maneuverObj = step.optJSONObject("maneuver")
+                    val locationArr = maneuverObj?.optJSONArray("location")
+                    val startLat = locationArr?.optDouble(1, 0.0) ?: 0.0
+                    val startLng = locationArr?.optDouble(0, 0.0) ?: 0.0
+
+                    steps.add(
+                        RouteStep(
+                            instruction = buildInstruction(maneuverObj),
+                            distanceMeters = step.optDouble("distance", 0.0).toInt(),
+                            durationSeconds = step.optDouble("duration", 0.0).toInt(),
+                            startLocation = Location(startLat, startLng),
+                            endLocation = Location(startLat, startLng),
+                            maneuver = maneuverObj?.optString("type", "straight") ?: "straight"
+                        )
                     )
-                )
+                }
             }
 
-            // Obtener polyline (geometry)
-            val geometry = route.getString("geometry")
-            val decodedPolyline = decodePolyline(geometry)
+            // Polyline
+            val geometry = routeObj.optString("geometry", "")
+            val polyline = if (geometry.isNotEmpty()) decodePolyline(geometry) else emptyList()
 
             Route(
                 origin = origin,
                 destination = destination,
-                originName = "",
-                destinationName = "",
+                originName = originName,
+                destinationName = destinationName,
                 mode = mode,
-                polyline = decodedPolyline,
-                distance = "${"%.1f".format(distance)} km",
-                duration = "${duration.toInt()} min",
+                polyline = polyline,
+                distance = distanceText,
+                duration = durationText,
                 steps = steps
             )
         } catch (e: Exception) {
+            e.printStackTrace()
             null
         }
     }
+
+    private fun buildInstruction(maneuver: JSONObject?): String {
+        val type = maneuver?.optString("type", "") ?: ""
+        val modifier = maneuver?.optString("modifier", "") ?: ""
+        return when (type) {
+            "turn" -> "Gira $modifier"
+            "depart" -> "Sal"
+            "arrive" -> "Llegada"
+            "merge" -> "Incorpórate $modifier"
+            "roundabout" -> "Entra en la rotonda"
+            "continue" -> "Continúa"
+            else -> if (type.isNotEmpty()) type else "Continúa"
+        }
+    }
+
     private fun decodePolyline(encoded: String): List<Pair<Double, Double>> {
         val points = mutableListOf<Pair<Double, Double>>()
         var index = 0
@@ -113,5 +141,4 @@ class OsrmRouteProvider : RouteProvider {
         }
         return points
     }
-
 }

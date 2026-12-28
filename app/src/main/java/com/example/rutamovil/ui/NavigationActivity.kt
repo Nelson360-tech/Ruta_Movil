@@ -1,14 +1,10 @@
 package com.example.rutamovil.ui
 
 import android.os.Bundle
-import android.util.Log
+import android.preference.PreferenceManager
 import androidx.appcompat.app.AppCompatActivity
 import com.example.rutamovil.R
-import com.google.android.gms.maps.SupportMapFragment
-import com.google.android.gms.maps.model.BitmapDescriptorFactory
 import com.google.android.gms.maps.model.LatLng
-import com.google.android.gms.maps.model.MarkerOptions
-import com.google.android.gms.maps.model.PolylineOptions
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -24,6 +20,14 @@ import android.view.View
 import com.example.rutamovil.data.models.Consejo
 import com.example.rutamovil.data.IncidenciaDgt
 import com.example.rutamovil.data.api.DgtIncidenciasApi
+import org.osmdroid.config.Configuration
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polyline
+import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
+import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
 
 class NavigationActivity : AppCompatActivity() {
 
@@ -32,7 +36,8 @@ class NavigationActivity : AppCompatActivity() {
     private lateinit var steps: List<HashMap<String, Any>>
     private val LOCATION_PERMISSION_REQUEST_CODE = 100
     private lateinit var textToSpeech: android.speech.tts.TextToSpeech
-    private var googleMap: com.google.android.gms.maps.GoogleMap? = null
+    private var mapView: MapView? = null
+    private var locationOverlay: MyLocationNewOverlay? = null
     private var traficoActual = 50
     private var traficoHistorico = 50
     private lateinit var destinationLatLng: LatLng
@@ -52,11 +57,14 @@ class NavigationActivity : AppCompatActivity() {
     // Incidencias DGT
     private lateinit var dgtIncidenciasApi: DgtIncidenciasApi
     private var incidenciasDgt: List<IncidenciaDgt> = emptyList()
-    private val marcadoresIncidencias = mutableListOf<com.google.android.gms.maps.model.Marker>()
+    private val marcadoresIncidencias = mutableListOf<Marker>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         try {
             super.onCreate(savedInstanceState)
+
+            Configuration.getInstance().load(applicationContext, PreferenceManager.getDefaultSharedPreferences(applicationContext))
+            Configuration.getInstance().userAgentValue = "RutaMovil/1.0 (contacto@rutamovil.com)"
 
             setContentView(R.layout.activity_navigation)
             dotVerde = findViewById(R.id.dotVerde)
@@ -111,74 +119,79 @@ class NavigationActivity : AppCompatActivity() {
             }
 
             val rutaDatabase = com.example.rutamovil.data.database.RutaDatabase.getInstance(this)
-            val routeProvider =
-                com.example.rutamovil.data.provider.GoogleMapsRouteProvider(com.example.rutamovil.data.api.GoogleMapsApi())
+            val routeProvider = com.example.rutamovil.data.provider.OsrmRouteProvider()
             routeRepository = com.example.rutamovil.repository.RouteRepository(
                 routeProvider,
                 com.example.rutamovil.data.api.GoogleMapsApi(),
                 rutaDatabase.rutaDao(),
                 rutaDatabase.routineDao()
             )
-            android.util.Log.e("NAV", "Paso 9: routeRepository")
 
             weatherRepository = com.example.rutamovil.repository.WeatherRepository()
-
 
             @Suppress("UNCHECKED_CAST")
             steps = intent.getSerializableExtra("steps") as? ArrayList<HashMap<String, Any>>
                 ?: arrayListOf()
-            android.util.Log.e("NAV", "Paso 10: steps")
 
             @Suppress("UNCHECKED_CAST")
             val polylineList =
                 intent.getSerializableExtra("polyline") as? ArrayList<ArrayList<Double>>
                     ?: arrayListOf()
             val polyline = polylineList.map { LatLng(it[0], it[1]) }
-            android.util.Log.e("NAV", "Paso 11: polyline")
 
             val originLatLng = LatLng(originLat, originLng)
             val destLatLng = LatLng(destLat, destLng)
-            android.util.Log.e("NAV", "Paso 12: LatLng creados")
 
-            val mapFragment = SupportMapFragment()
-            supportFragmentManager.beginTransaction()
-                .replace(R.id.mapContainer, mapFragment)
-                .commit()
-            android.util.Log.e("NAV", "Paso 13: mapFragment")
+            mapView = findViewById<MapView>(R.id.mapContainer).apply {
+                setTileSource(TileSourceFactory.MAPNIK)
+                setMultiTouchControls(true)
+                controller.setZoom(14.0)
+                controller.setCenter(GeoPoint(originLatLng.latitude, originLatLng.longitude))
+            }
 
-            mapFragment.getMapAsync { googleMap ->
-                this.googleMap = googleMap
-                android.util.Log.e("NAV", "Paso 14: mapa listo")
-                val polylineOptions = PolylineOptions()
-                polyline.forEach { latLng ->
-                    polylineOptions.add(latLng)
+            locationOverlay = MyLocationNewOverlay(
+                GpsMyLocationProvider(this),
+                mapView
+            ).apply {
+                enableMyLocation()
+                enableFollowLocation()
+            }
+            mapView?.overlays?.add(locationOverlay)
+            android.util.Log.e("OSM_DEBUG", "LocationOverlay añadido, overlays totales: ${mapView?.overlays?.size}")
+
+            mapView?.let { map ->
+                val osmPolyline = Polyline(map)
+                osmPolyline.setPoints(polyline.map { GeoPoint(it.latitude, it.longitude) })
+                osmPolyline.outlinePaint.color = 0xFF0000FF.toInt()
+                osmPolyline.outlinePaint.strokeWidth = 12f
+                map.overlays.add(osmPolyline)
+                android.util.Log.e("OSM_DEBUG", "Polyline añadida: ${osmPolyline.actualPoints.size} puntos, overlays totales: ${map.overlays.size}")
+
+                val originMarker = Marker(map).apply {
+                    position = GeoPoint(originLatLng.latitude, originLatLng.longitude)
+                    title = originName
+                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                 }
-                googleMap.addPolyline(polylineOptions)
-                googleMap.addMarker(MarkerOptions().position(originLatLng).title(originName))
-                googleMap.addMarker(MarkerOptions().position(destLatLng).title(destName))
-                googleMap.moveCamera(
-                    com.google.android.gms.maps.CameraUpdateFactory.newLatLngZoom(
-                        originLatLng,
-                        14f
-                    )
-                )
+                map.overlays.add(originMarker)
 
-                if (androidx.core.content.ContextCompat.checkSelfPermission(
-                        this,
-                        android.Manifest.permission.ACCESS_FINE_LOCATION
-                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                ) {
-                    googleMap.isMyLocationEnabled = true
+                val destMarker = Marker(map).apply {
+                    position = GeoPoint(destLatLng.latitude, destLatLng.longitude)
+                    title = destName
+                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                 }
+                map.overlays.add(destMarker)
+                android.util.Log.e("OSM_DEBUG", "Marcadores añadidos, overlays totales: ${map.overlays.size}")
 
-                // Descargar y pintar incidencias DGT
-                lifecycleScope.launch {
-                    val incidencias = dgtIncidenciasApi.descargarIncidencias()
-                    incidenciasDgt = incidencias
-                    android.util.Log.e("DGT", "Incidencias DGT cargadas: ${incidencias.size}")
-                    pintarIncidenciasEnMapa(incidencias)
-                    comprobarIncidenciasEnRuta(polyline, incidencias)
-                }
+                map.invalidate()
+                android.util.Log.e("OSM_DEBUG", "Mapa invalidado, overlays: ${map.overlays.size}")
+            }
+
+            lifecycleScope.launch {
+                val incidencias = dgtIncidenciasApi.descargarIncidencias()
+                incidenciasDgt = incidencias
+                android.util.Log.e("DGT", "Incidencias DGT cargadas: ${incidencias.size}")
+                pintarIncidenciasEnMapa(incidencias)
+                comprobarIncidenciasEnRuta(polyline, incidencias)
             }
 
             if (steps.isNotEmpty()) {
@@ -189,7 +202,6 @@ class NavigationActivity : AppCompatActivity() {
                         "Siguiente: ${steps[1]["instruction"]}"
                 }
             }
-            android.util.Log.e("NAV", "Paso 15: instrucciones")
 
             findViewById<android.widget.Button>(R.id.btnEndNavigation).setOnClickListener {
                 android.app.AlertDialog.Builder(this)
@@ -205,7 +217,6 @@ class NavigationActivity : AppCompatActivity() {
             }
 
             checkLocationPermission()
-            android.util.Log.e("NAV", "Paso 16: checkLocationPermission")
 
         } catch (e: Exception) {
             android.util.Log.e("NAV", "Error: ${e.message}", e)
@@ -214,21 +225,22 @@ class NavigationActivity : AppCompatActivity() {
     }
 
     private fun pintarIncidenciasEnMapa(incidencias: List<IncidenciaDgt>) {
-        val map = googleMap ?: return
+        val map = mapView ?: return
 
-        marcadoresIncidencias.forEach { it.remove() }
+        marcadoresIncidencias.forEach { map.overlays.remove(it) }
         marcadoresIncidencias.clear()
 
         incidencias.forEach { inc ->
-            val marker = map.addMarker(
-                MarkerOptions()
-                    .position(inc.location)
-                    .title("Incidencia DGT")
-                    .snippet("${inc.carretera} km ${inc.km} - ${inc.causa}")
-                    .icon(BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_ORANGE))
-            )
-            marker?.let { marcadoresIncidencias.add(it) }
+            val marker = Marker(map).apply {
+                position = GeoPoint(inc.latitud, inc.longitud)
+                title = "Incidencia DGT"
+                snippet = "${inc.carretera} km ${inc.km} - ${inc.causa}"
+                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+            }
+            map.overlays.add(marker)
+            marcadoresIncidencias.add(marker)
         }
+        map.invalidate()
     }
 
     private fun comprobarIncidenciasEnRuta(ruta: List<LatLng>, incidencias: List<IncidenciaDgt>) {
@@ -310,6 +322,8 @@ class NavigationActivity : AppCompatActivity() {
     private fun updateCurrentPosition(location: android.location.Location) {
         val currentLatLng = LatLng(location.latitude, location.longitude)
 
+        mapView?.controller?.animateTo(GeoPoint(currentLatLng.latitude, currentLatLng.longitude))
+
         val now = System.currentTimeMillis()
         if (now - lastRouteCheck > 120_000) {
             lastRouteCheck = now
@@ -340,10 +354,6 @@ class NavigationActivity : AppCompatActivity() {
 
         if (nearestStepIndex != currentStepIndex) {
             currentStepIndex = nearestStepIndex
-            android.util.Log.e(
-                "VOZ",
-                "Cambió step a $currentStepIndex: ${steps[currentStepIndex]["instruction"]}"
-            )
             if (currentStepIndex < steps.size) {
                 var instruction = steps[currentStepIndex]["instruction"] as? String ?: ""
                 var translatedInstruction = translateInstruction(instruction)
@@ -351,18 +361,12 @@ class NavigationActivity : AppCompatActivity() {
                     translatedInstruction =
                         "$translatedInstruction.   Hay más tráfico de lo normal, mantente en el carril izquierdo"
                 }
-                findViewById<android.widget.TextView>(R.id.tvInstruction).text =
-                    translatedInstruction
+                findViewById<android.widget.TextView>(R.id.tvInstruction).text = translatedInstruction
                 speakInstruction(translatedInstruction)
-                googleMap?.animateCamera(
-                    com.google.android.gms.maps.CameraUpdateFactory.newLatLngZoom(
-                        currentLatLng,
-                        16f
-                    )
-                )
+                mapView?.controller?.setZoom(16.0)
+
                 if (currentStepIndex + 1 < steps.size) {
-                    val nextInstruction =
-                        steps[currentStepIndex + 1]["instruction"] as? String ?: ""
+                    val nextInstruction = steps[currentStepIndex + 1]["instruction"] as? String ?: ""
                     val translatedNext = translateInstruction(nextInstruction)
                     findViewById<android.widget.TextView>(R.id.tvNextInstruction).text =
                         "Siguiente: $translatedNext"
@@ -386,13 +390,22 @@ class NavigationActivity : AppCompatActivity() {
     }
 
     private fun speakInstruction(instruction: String) {
-        android.util.Log.e("VOZ", "Hablando: $instruction")
         textToSpeech.speak(instruction, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, null)
     }
 
     override fun onStart() {
         super.onStart()
         iniciarRefreshConsejos()
+        mapView?.onResume()
+        locationOverlay?.enableMyLocation()
+        locationOverlay?.enableFollowLocation()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        locationOverlay?.disableFollowLocation()
+        locationOverlay?.disableMyLocation()
+        mapView?.onPause()
     }
 
     override fun onRequestPermissionsResult(
@@ -404,13 +417,13 @@ class NavigationActivity : AppCompatActivity() {
         if (requestCode == LOCATION_PERMISSION_REQUEST_CODE) {
             if (grantResults.isNotEmpty() && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
                 startLocationUpdates()
+                locationOverlay?.enableMyLocation()
+                locationOverlay?.enableFollowLocation()
             }
         }
     }
 
     private fun abrirFormularioConsejo() {
-        android.util.Log.e("🚨 FORM", "=== ABRIR FORMULARIO ===")
-
         val editText = android.widget.EditText(this)
         editText.hint = "Ej: El bus de 18:30 suele ir lleno"
         editText.setPadding(40, 40, 40, 40)
@@ -421,23 +434,13 @@ class NavigationActivity : AppCompatActivity() {
             .setView(editText)
             .setPositiveButton("Guardar") { dialog, which ->
                 val texto = editText.text.toString()
-                android.util.Log.e("🚨 FORM", "Texto capturado: '$texto'")
-
                 if (texto.isNotBlank()) {
-                    android.util.Log.e("🚨 FORM", "Llamando a guardarConsejoEnSupabase()")
                     guardarConsejoEnSupabase(texto)
                 } else {
-                    android.util.Log.e("🚨 FORM", "Texto vacío")
-                    android.widget.Toast.makeText(
-                        this,
-                        "Escribe algo",
-                        android.widget.Toast.LENGTH_SHORT
-                    ).show()
+                    Toast.makeText(this, "Escribe algo", Toast.LENGTH_SHORT).show()
                 }
             }
-            .setNegativeButton("Cancelar") { dialog, which ->
-                android.util.Log.e("🚨 FORM", "Cancelado")
-            }
+            .setNegativeButton("Cancelar") { dialog, which -> }
             .show()
     }
 
@@ -508,10 +511,24 @@ class NavigationActivity : AppCompatActivity() {
         }
         val polyline = polylineList.map { LatLng(it[0], it[1]) }
 
-        googleMap?.clear()
-        val polylineOptions = PolylineOptions()
-        polyline.forEach { polylineOptions.add(it) }
-        googleMap?.addPolyline(polylineOptions)
+        mapView?.let { map ->
+            map.overlays.clear()
+            locationOverlay = MyLocationNewOverlay(
+                GpsMyLocationProvider(this),
+                map
+            ).apply {
+                enableMyLocation()
+                enableFollowLocation()
+            }
+            map.overlays.add(locationOverlay)
+
+            val osmPolyline = Polyline(map)
+            osmPolyline.setPoints(polyline.map { GeoPoint(it.latitude, it.longitude) })
+            osmPolyline.outlinePaint.color = 0xFF0000FF.toInt()
+            osmPolyline.outlinePaint.strokeWidth = 12f
+            map.overlays.add(osmPolyline)
+            map.invalidate()
+        }
 
         if (steps.isNotEmpty()) {
             val translated = translateInstruction(steps[0]["instruction"] as? String ?: "")
@@ -581,9 +598,6 @@ class NavigationActivity : AppCompatActivity() {
     }
 
     private fun guardarConsejoEnSupabase(texto: String) {
-        android.util.Log.e("SUPABASE", "=== INICIANDO GUARDADO ===")
-        android.util.Log.e("SUPABASE", "Texto: $texto")
-
         val consejo = com.example.rutamovil.data.models.Consejo(
             usur_id = "user_" + System.currentTimeMillis(),
             origen_lat = intent.getDoubleExtra("origin_lat", 0.0),
@@ -598,24 +612,18 @@ class NavigationActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             try {
-                android.util.Log.e("SUPABASE", "Creando repository...")
                 val repo = com.example.rutamovil.repository.SupabaseRepository()
-
-                android.util.Log.e("SUPABASE", "Llamando a API...")
                 val resultado = withContext(Dispatchers.IO) {
                     repo.guardarConsejo(consejo)
                 }
 
                 if (resultado != null) {
-                    android.util.Log.e("SUPABASE", "✅ ÉXITO - ID: ${resultado.id}")
                     Toast.makeText(this@NavigationActivity, "✅ Guardado", Toast.LENGTH_SHORT).show()
                     finish()
                 } else {
-                    android.util.Log.e("SUPABASE", "❌ ERROR: resultado null")
                     Toast.makeText(this@NavigationActivity, "❌ Error", Toast.LENGTH_SHORT).show()
                 }
             } catch (e: Exception) {
-                android.util.Log.e("SUPABASE", "💥 EXCEPCIÓN: ${e.message}", e)
                 Toast.makeText(this@NavigationActivity, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
             }
         }
