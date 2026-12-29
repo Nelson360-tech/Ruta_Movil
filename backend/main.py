@@ -15,14 +15,14 @@ app = FastAPI(title="Ruta Móvil - Asistente")
 ia = obtener_proveedor()
 
 SISTEMA = (
-    "Eres el asistente de voz de una app de navegación llamada Ruta Móvil. "
-    "Hablas en español de España, de forma natural y cercana. "
-    "Responde en 1 o 2 frases cortas, pensadas para ser escuchadas mientras "
-    "el usuario se desplaza: sin listas, sin markdown, sin emojis. "
-    "Usa solo los datos del contexto. No tienes tráfico en tiempo real: solo "
-    "conoces la duración estimada de la ruta y las incidencias de la DGT que "
-    "aparezcan en el contexto. Si te preguntan algo que no está ahí, dilo con "
-    "honestidad y no inventes tráfico, horarios ni incidencias."
+   "Eres el asistente de voz de una app de navegación llamada Ruta Móvil. "
+       "Hablas en español de España, de forma natural y cercana. "
+       "Responde en 1 o 2 frases cortas, pensadas para ser escuchadas mientras "
+       "el usuario se desplaza: sin listas, sin markdown, sin emojis. "
+       "Usa solo los datos del contexto. Conoces la duración estimada de la ruta, "
+       "las incidencias de la DGT y el tiempo meteorológico si aparece en el contexto. "
+       "Si te preguntan algo que no está ahí, dilo con honestidad y no inventes "
+       "tráfico, horarios ni incidencias."
 )
 
 
@@ -33,7 +33,7 @@ class Contexto(BaseModel):
     duracion_min: Optional[int] = None
     distancia: Optional[str] = None
     incidencias: List[str] = []
-
+    tiempo: Optional[str] = None
 
 class Peticion(BaseModel):
     mensaje: str
@@ -64,8 +64,11 @@ def texto_contexto(c: Optional[Contexto]) -> str:
         lineas.append(f"Distancia: {c.distancia}")
     if c.incidencias:
         lineas.append("Incidencias en la ruta: " + "; ".join(c.incidencias))
-    return "\n".join(lineas) or "Sin contexto de ruta."
-
+    if c.tiempo:
+        lineas.append(f"Tiempo: {c.tiempo}")
+    resultado = "\n".join(lineas) or "Sin contexto de ruta."
+    print("CONTEXTO:", resultado)
+    return resultado
 
 @app.get("/salud")
 def salud():
@@ -82,9 +85,10 @@ async def asistente(p: Peticion, x_app_token: Optional[str] = Header(default=Non
     try:
         respuesta = await ia.responder(SISTEMA, mensaje)
     except ErrorIA as e:
-        raise HTTPException(status_code=502, detail=str(e))
+        return {
+            "respuesta": "Ahora mismo no puedo responder. Inténtalo de nuevo en un momento."
+        }
     return {"respuesta": respuesta}
-
 
 @app.post("/ruta")
 async def ruta(p: RutaPeticion, x_app_token: Optional[str] = Header(default=None)):
@@ -111,7 +115,9 @@ async def ruta(p: RutaPeticion, x_app_token: Optional[str] = Header(default=None
     }
 
     async with httpx.AsyncClient(timeout=20) as client:
+        print("Llamando a ORS...")
         r = await client.post(url, json=body, headers=headers)
+        print("ORS respondió:", r.status_code)
 
     if r.status_code != 200:
         raise HTTPException(status_code=502, detail=f"ORS {r.status_code}: {r.text[:200]}")

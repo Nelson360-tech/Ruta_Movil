@@ -1,0 +1,11 @@
+{
+  "mensaje": "Que tiempo hace",
+  "contexto": {
+    "origen": "Madrid",
+    "destino": "Toledo",
+    "modo": "driving",
+    "duracion_min": 35,
+    "distancia": "70 km",
+    "incidencias": []
+  }
+}
