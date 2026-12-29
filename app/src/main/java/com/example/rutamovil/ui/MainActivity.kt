@@ -57,6 +57,7 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import com.example.rutamovil.ui.controllers.CartoTileSource
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
@@ -482,8 +483,11 @@ class MainActivity : FragmentActivity() {
 
         // Configurar MapView de osmdroid con Carto Voyager + clave
         mapView = findViewById(R.id.mapContainer)
-        mapView.setTileSource(CartoTileSource("cb1_5wpc_1_422d40db356359f5dfff7db3"))
+        mapView.setTileSource(CartoTileSource(com.example.rutamovil.BuildConfig.CARTO_KEY))
         mapView.setMultiTouchControls(true)
+        val copyright = org.osmdroid.views.overlay.CopyrightOverlay(this)
+        copyright.setCopyrightNotice("© OpenStreetMap contributors, © CARTO")
+        mapView.overlays.add(copyright)
 
         mapController = MapController(mapView)
         routeDrawer = RouteDrawer(mapController)

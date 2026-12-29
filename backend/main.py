@@ -87,7 +87,10 @@ async def asistente(p: Peticion, x_app_token: Optional[str] = Header(default=Non
 
 
 @app.post("/ruta")
-async def ruta(p: RutaPeticion):
+async def ruta(p: RutaPeticion, x_app_token: Optional[str] = Header(default=None)):
+    token = os.getenv("APP_TOKEN")
+    if token and x_app_token != token:
+        raise HTTPException(status_code=401, detail="No autorizado")
     perfil = {
         "walking": "foot-walking",
         "bicycling": "cycling-regular",

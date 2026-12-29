@@ -23,6 +23,8 @@ android {
         versionCode = 1
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "CARTO_KEY", "\"${props.getProperty("CARTO_KEY") ?: ""}\"")
+        buildConfigField("String", "APP_TOKEN", "\"${props.getProperty("APP_TOKEN") ?: ""}\"")
     }
 
     buildFeatures {

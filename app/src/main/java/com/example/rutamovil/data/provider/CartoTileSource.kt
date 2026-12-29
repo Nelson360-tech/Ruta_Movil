@@ -6,7 +6,7 @@ import org.osmdroid.util.MapTileIndex
 class CartoTileSource(
     private val apiKey: String
 ) : XYTileSource(
-    "CartoVoyager",
+    "CartoVoyagerKey",
     0, 19, 256, ".png",
     arrayOf(
         "https://basemaps.cartocdn.com/rastertiles/voyager/"

@@ -142,11 +142,14 @@ class NavigationActivity : AppCompatActivity() {
             val destLatLng = LatLng(destLat, destLng)
 
             mapView = findViewById<MapView>(R.id.mapContainer).apply {
-                setTileSource(com.example.rutamovil.ui.controllers.CartoTileSource("cb1_5wpc_1_422d40db356359f5dfff7db3"))
+                setTileSource(com.example.rutamovil.ui.controllers.CartoTileSource(com.example.rutamovil.BuildConfig.CARTO_KEY))
                 setMultiTouchControls(true)
                 controller.setZoom(14.0)
                 controller.setCenter(GeoPoint(originLatLng.latitude, originLatLng.longitude))
             }
+            val copyright = org.osmdroid.views.overlay.CopyrightOverlay(this)
+            copyright.setCopyrightNotice("© OpenStreetMap contributors, © CARTO")
+            mapView?.overlays?.add(copyright)
 
 
             // Marcador azul propio de ubicación
@@ -591,30 +594,20 @@ class NavigationActivity : AppCompatActivity() {
         val polyline = polylineList.map { LatLng(it[0], it[1]) }
 
         mapView?.let { map ->
+            val posActual = miMarcadorUbicacion?.position
             map.overlays.clear()
+
+            val copyright = org.osmdroid.views.overlay.CopyrightOverlay(this)
+            copyright.setCopyrightNotice("© OpenStreetMap contributors, © CARTO")
+            map.overlays.add(copyright)
 
             miMarcadorUbicacion = crearMarcador(
                 map,
-                GeoPoint(destinationLatLng.latitude, destinationLatLng.longitude),
+                posActual ?: GeoPoint(destinationLatLng.latitude, destinationLatLng.longitude),
                 "Mi ubicación",
                 Color.parseColor("#2196F3")
             )
-            map.overlays.add(miMarcadorUbicacion)
 
-            val osmPolyline = Polyline(map)
-            osmPolyline.setPoints(polyline.map { GeoPoint(it.latitude, it.longitude) })
-            osmPolyline.outlinePaint.color = 0xFF0000FF.toInt()
-            osmPolyline.outlinePaint.strokeWidth = 12f
-            map.overlays.add(osmPolyline)
-
-            map.overlays.add(
-                crearMarcador(
-                    map,
-                    GeoPoint(destinationLatLng.latitude, destinationLatLng.longitude),
-                    destName,
-                    Color.parseColor("#D32F2F")
-                )
-            )
             map.invalidate()
         }
 

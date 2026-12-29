@@ -39,6 +39,7 @@ class OrsRouteProvider : RouteProvider {
         val request = Request.Builder()
             .url(url)
             .addHeader("Content-Type", "application/json")
+            .addHeader("X-App-Token", com.example.rutamovil.BuildConfig.APP_TOKEN)
             .post(body.toRequestBody("application/json".toMediaType()))
             .build()
 
