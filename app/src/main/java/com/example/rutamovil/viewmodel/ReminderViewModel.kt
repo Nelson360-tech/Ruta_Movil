@@ -15,8 +15,11 @@ import android.app.AlertDialog
 import android.content.Context
 import android.widget.TimePicker
 import android.os.Build
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 
-class ReminderViewModel(
+@HiltViewModel
+class ReminderViewModel @Inject constructor(
     private val scheduleReminderUseCase: ScheduleReminderUseCase
 ) : ViewModel() {
 

@@ -9,8 +9,11 @@ import com.example.rutamovil.data.database.RutaDao
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 
-class HistoryViewModel(
+@HiltViewModel
+class HistoryViewModel @Inject constructor(
     private val dao: RutaDao
 ) : ViewModel() {
 

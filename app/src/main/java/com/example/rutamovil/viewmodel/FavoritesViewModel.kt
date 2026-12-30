@@ -6,11 +6,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.rutamovil.data.database.RutaFavorita
 import com.example.rutamovil.usecases.Favorites.GetFavoriteRoutesUseCase
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-class FavoritesViewModel(
+@HiltViewModel
+class FavoritesViewModel @Inject constructor(
     private val getFavoriteRoutesUseCase: GetFavoriteRoutesUseCase
 ) : ViewModel() {
 

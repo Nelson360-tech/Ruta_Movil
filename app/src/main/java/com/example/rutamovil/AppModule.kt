@@ -23,6 +23,8 @@ import com.example.rutamovil.usecases.PredictTrafficUseCase
 import com.example.rutamovil.usecases.route.CalculateRouteUseCase
 import com.example.rutamovil.usecases.route.SaveRouteHistoryUseCase
 import com.example.rutamovil.data.provider.OrsRouteProvider
+import com.example.rutamovil.usecases.Favorites.GetFavoriteRoutesUseCase
+import com.example.rutamovil.usecases.reminders.ScheduleReminderUseCase
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -48,4 +50,7 @@ object AppModule {
     @Provides fun provideSaveRouteHistoryUseCase(repo: HistoryRepository) = SaveRouteHistoryUseCase(repo)
     @Provides fun provideLocationUiMapper() = LocationUiMapper()
     @Provides fun provideHistoryRepository(dao: RutaDao) = HistoryRepository(dao)
+    @Provides fun provideGetFavoriteRoutesUseCase(dao: RutaDao) = GetFavoriteRoutesUseCase(dao)
+    @Provides fun provideScheduleReminderUseCase(repo: ReminderRepository, @ApplicationContext context: Context) =
+        ScheduleReminderUseCase(repo, context)
 }

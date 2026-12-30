@@ -162,18 +162,7 @@ class MainActivity : FragmentActivity() {
         favoriteDialogHelper = FavoriteDialogHelper(this, saveFavoriteUseCase, lifecycleScope)
         routeViewModel = ViewModelProvider(this)[RouteViewModel::class.java]
 
-        val getFavoriteRoutesUseCase = GetFavoriteRoutesUseCase(rutaDao)
-        val favoritesFactory = object : ViewModelProvider.Factory {
-            override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                if (modelClass.isAssignableFrom(FavoritesViewModel::class.java)) {
-                    @Suppress("UNCHECKED_CAST")
-                    return FavoritesViewModel(getFavoriteRoutesUseCase) as T
-                }
-                throw IllegalArgumentException("Unknown ViewModel class")
-            }
-        }
-        favoritesViewModel =
-            ViewModelProvider(this, favoritesFactory)[FavoritesViewModel::class.java]
+        favoritesViewModel = ViewModelProvider(this)[FavoritesViewModel::class.java]
 
         favoritesViewModel.favorites.observe(this) { rutas ->
             if (rutas.isEmpty()) {
@@ -198,17 +187,7 @@ class MainActivity : FragmentActivity() {
                 .show()
         }
 
-        val scheduleReminderUseCase = ScheduleReminderUseCase(reminderRepository, this)
-        val reminderFactory = object : ViewModelProvider.Factory {
-            override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                if (modelClass.isAssignableFrom(ReminderViewModel::class.java)) {
-                    @Suppress("UNCHECKED_CAST")
-                    return ReminderViewModel(scheduleReminderUseCase) as T
-                }
-                throw IllegalArgumentException("Unknown ViewModel class")
-            }
-        }
-        reminderViewModel = ViewModelProvider(this, reminderFactory)[ReminderViewModel::class.java]
+        reminderViewModel = ViewModelProvider(this)[ReminderViewModel::class.java]
 
         routeViewModel.routeResult.observe(this) { route ->
             route?.let {
@@ -291,16 +270,7 @@ class MainActivity : FragmentActivity() {
             }
         }
 
-        val historyFactory = object : ViewModelProvider.Factory {
-            override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                if (modelClass.isAssignableFrom(HistoryViewModel::class.java)) {
-                    @Suppress("UNCHECKED_CAST")
-                    return HistoryViewModel(rutaDao) as T
-                }
-                throw IllegalArgumentException("Unknown ViewModel class")
-            }
-        }
-        historyViewModel = ViewModelProvider(this, historyFactory)[HistoryViewModel::class.java]
+        historyViewModel = ViewModelProvider(this)[HistoryViewModel::class.java]
 
         historyViewModel.history.observe(this) { historial ->
             if (historial.isEmpty()) {
