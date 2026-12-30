@@ -62,6 +62,8 @@ import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 @AndroidEntryPoint
 class MainActivity : FragmentActivity() {
 
+    @Inject lateinit var weatherRepository: com.example.rutamovil.repository.WeatherRepository
+    @Inject lateinit var db: com.example.rutamovil.data.database.RutaDatabase
     @Inject lateinit var rutaDao: RutaDao
     @Inject lateinit var routeRepository: RouteRepository
     @Inject lateinit var supabaseRepository: SupabaseRepository
@@ -107,7 +109,7 @@ class MainActivity : FragmentActivity() {
     private var ultimaDuracionMin: Int? = null
     private var ultimaDistancia: String? = null
     private var ultimaPolyline: List<LatLng> = emptyList()
-    private lateinit var weatherRepository: com.example.rutamovil.repository.WeatherRepository
+
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -123,7 +125,6 @@ class MainActivity : FragmentActivity() {
         permissionHelper = PermissionHelper(this)
         shareUseCase = ShareUseCase(this)
         asistente = AsistenteVoz(this)
-        weatherRepository = com.example.rutamovil.repository.WeatherRepository()
 
         permissionHelper.checkNotificationPermission(NOTIFICATION_PERMISSION_REQUEST_CODE) {}
 
@@ -391,7 +392,6 @@ class MainActivity : FragmentActivity() {
                 val hayRuta = destinationLatLng != null && ultimaPolyline.isNotEmpty()
                 val incidencias: List<String> = if (hayRuta) {
                     try {
-                        val db = com.example.rutamovil.data.database.RutaDatabase.getInstance(this@MainActivity)
                         val api = com.example.rutamovil.data.api.DgtIncidenciasApi(
                             db.incidenciaDao(), applicationContext
                         )
