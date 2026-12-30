@@ -41,7 +41,39 @@ class AsistenteVoz(private val activity: FragmentActivity) {
         }
     }
 
+    /**
+     * Punto de entrada del botón 🤖: escucha directamente.
+     * Si no se puede escuchar, abre el cuadro de texto.
+     */
     fun preguntar(obtenerContexto: suspend () -> ContextoAsistente) {
+        if (!SpeechRecognizer.isRecognitionAvailable(activity)) {
+            mostrarDialogo(obtenerContexto)
+            return
+        }
+
+        if (ContextCompat.checkSelfPermission(
+                activity,
+                Manifest.permission.RECORD_AUDIO
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(
+                activity,
+                arrayOf(Manifest.permission.RECORD_AUDIO),
+                CODIGO_PERMISO_MIC
+            )
+            Toast.makeText(
+                activity,
+                "Concede el micrófono y vuelve a pulsar 🤖",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        tts?.stop()
+        escuchar(obtenerContexto)
+    }
+
+    private fun mostrarDialogo(obtenerContexto: suspend () -> ContextoAsistente) {
         val campo = EditText(activity).apply {
             hint = "Pregúntame algo..."
             setPadding(40, 40, 40, 40)
@@ -54,11 +86,9 @@ class AsistenteVoz(private val activity: FragmentActivity) {
             addView(campo)
         }
 
-        // Sugerencias rápidas
         val sugerencias = listOf(
             "¿Hay incidencias en mi ruta?",
             "¿Cuánto tardo?",
-            "¿Qué tiempo hace?",
             "¿Cómo voy?"
         )
         sugerencias.forEach { texto ->
@@ -85,27 +115,10 @@ class AsistenteVoz(private val activity: FragmentActivity) {
                 }
             }
             .setNeutralButton("Hablar") { _, _ ->
-                pedirMicrofonoYEscuchar(obtenerContexto)
+                preguntar(obtenerContexto)
             }
             .setNegativeButton("Cancelar", null)
             .show()
-    }
-
-    private fun pedirMicrofonoYEscuchar(obtenerContexto: suspend () -> ContextoAsistente) {
-        if (ContextCompat.checkSelfPermission(
-                activity,
-                Manifest.permission.RECORD_AUDIO
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            ActivityCompat.requestPermissions(
-                activity,
-                arrayOf(Manifest.permission.RECORD_AUDIO),
-                CODIGO_PERMISO_MIC
-            )
-            Toast.makeText(activity, "Concede el micrófono y vuelve a pulsar Hablar", Toast.LENGTH_LONG).show()
-        } else {
-            escuchar(obtenerContexto)
-        }
     }
 
     private fun escuchar(obtenerContexto: suspend () -> ContextoAsistente) {
@@ -115,30 +128,43 @@ class AsistenteVoz(private val activity: FragmentActivity) {
                 override fun onReadyForSpeech(params: Bundle?) {
                     Toast.makeText(activity, "Escuchando...", Toast.LENGTH_SHORT).show()
                 }
+
                 override fun onBeginningOfSpeech() {}
                 override fun onRmsChanged(rmsdB: Float) {}
                 override fun onBufferReceived(buffer: ByteArray?) {}
                 override fun onEndOfSpeech() {}
+
                 override fun onError(error: Int) {
-                    Toast.makeText(activity, "No te he entendido", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        activity,
+                        "No te he entendido, escríbelo",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    mostrarDialogo(obtenerContexto)
                 }
+
                 override fun onResults(results: Bundle?) {
                     val texto = results
                         ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                         ?.firstOrNull()
                         .orEmpty()
                     if (texto.isNotBlank()) {
-                        campoActual?.setText(texto)
                         enviar(texto, obtenerContexto)
+                    } else {
+                        mostrarDialogo(obtenerContexto)
                     }
                 }
+
                 override fun onPartialResults(partialResults: Bundle?) {}
                 override fun onEvent(eventType: Int, params: Bundle?) {}
             })
         }
 
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(
+                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+            )
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES")
             putExtra(RecognizerIntent.EXTRA_PROMPT, "Habla ahora")
         }
