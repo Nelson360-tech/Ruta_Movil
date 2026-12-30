@@ -159,8 +159,7 @@ class MainActivity : FragmentActivity() {
         calculateDurationUseCase = CalculateDurationUseCase()
 
         saveFavoriteUseCase = SaveFavoriteUseCase(favoritesRepository)
-        favoriteDialogHelper = FavoriteDialogHelper(this, saveFavoriteUseCase)
-
+        favoriteDialogHelper = FavoriteDialogHelper(this, saveFavoriteUseCase, lifecycleScope)
         routeViewModel = ViewModelProvider(this)[RouteViewModel::class.java]
 
         val getFavoriteRoutesUseCase = GetFavoriteRoutesUseCase(rutaDao)
@@ -383,7 +382,7 @@ class MainActivity : FragmentActivity() {
         }
 
         findViewById<Button>(R.id.btnVerHistorial).setOnClickListener {
-            GlobalScope.launch(Dispatchers.IO) {
+            lifecycleScope.launch(Dispatchers.IO) {
                 val horaActual = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
                 val diaActual = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
 

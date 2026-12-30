@@ -630,7 +630,7 @@ class NavigationActivity : AppCompatActivity() {
     }
 
     private fun checkForBetterRoute(currentLocation: LatLng) {
-        kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val originLocation = com.example.rutamovil.domain.model.Location(
                 currentLocation.latitude,
                 currentLocation.longitude

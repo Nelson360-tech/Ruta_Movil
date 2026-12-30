@@ -7,11 +7,15 @@ import android.widget.Toast
 import com.example.rutamovil.data.database.RutaFavorita
 import com.example.rutamovil.domain.usecase.favorites.SaveFavoriteUseCase
 import com.google.android.gms.maps.model.LatLng
-import kotlinx.coroutines.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class FavoriteDialogHelper(
     private val context: Context,
-    private val saveFavoriteUseCase: SaveFavoriteUseCase
+    private val saveFavoriteUseCase: SaveFavoriteUseCase,
+    private val scope: CoroutineScope
 ) {
     fun show(
         origin: LatLng,
@@ -43,7 +47,7 @@ class FavoriteDialogHelper(
                     modoTransporte = mode
                 )
 
-                GlobalScope.launch(Dispatchers.IO) {
+                scope.launch(Dispatchers.IO) {
                     saveFavoriteUseCase(ruta)
                     withContext(Dispatchers.Main) {
                         onSuccess(nombre)
