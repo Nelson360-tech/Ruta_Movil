@@ -1,11 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Clave de API de Google Maps -->
-    <string name="google_maps_key" translatable="false">
-        AIzaSyBsQirXmSI3YUNNp4uB6XFNLYwI6lzg4g4
-    </string>
-
-    <!-- Otros textos -->
     <string name="app_name">Ruta Movil</string>
     <string name="bienvenido_a_rutamovil">Bienvenido_a_RutaMovil</string>
     <string name="iniciar_ruta">Iniciar Ruta</string>
