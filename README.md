@@ -17,8 +17,8 @@ RutaMovil es una app Android de navegación que no solo calcula rutas: te habla.
 ## 📸 Capturas
 
 | Pantalla principal | Navegación | Asistente |
-|---|---|---|
-| ![Principal](docs/capturas/principal.png) | ![Navegación](docs/capturas/navegacion.png) | ![Asistente](docs/capturas/asistente.png) |
+|---|---|---|![Navegacion.png](..%2F..%2FDesktop%2FNavegaci![Asistente.png]
+| ![Princ![Principal.png](..%2F..%2FDesktop%2FPrincipal.png)ipal](![img.png![Principal.png](..%2F..%2FDesktop%2FPrincipal.png)](img.png)) | ![Navegación](docs/capturas/nave![Navegacion.png](..%2F..%2FDesktop%2FNavegacion.png)gacion.png) | ![Asistente](docs/capturas/asisten![Asistente.png](..%2F..%2FDesktop%2FAsistente.png)te.png) |
 
 ## 🏗️ Arquitectura
 
