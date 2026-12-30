@@ -25,6 +25,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.net.URLEncoder
+import com.example.rutamovil.R
 
 class AutocompleteController(
     private val activity: FragmentActivity,
@@ -63,7 +64,7 @@ class AutocompleteController(
         if (ubicacion != null) {
             onPlaceSelected(ubicacion, "Mi ubicación", true)
         } else {
-            Toast.makeText(activity, "Obteniendo tu ubicación...", Toast.LENGTH_SHORT).show()
+            Toast.makeText(activity, activity.getString(R.string.obteniendo_ubicacion), Toast.LENGTH_SHORT).show()
         }
     }
 

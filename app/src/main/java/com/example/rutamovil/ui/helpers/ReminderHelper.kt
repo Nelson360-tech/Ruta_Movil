@@ -5,6 +5,7 @@ import com.example.rutamovil.viewmodel.ReminderViewModel
 import com.example.rutamovil.usecases.route.CalculateDurationUseCase
 import com.google.android.gms.maps.model.LatLng
 import java.util.Calendar
+import com.example.rutamovil.R
 
 class ReminderHelper(
     private val calculateDurationUseCase: CalculateDurationUseCase,
@@ -21,7 +22,7 @@ class ReminderHelper(
     ) {
         calculateDurationUseCase(origin, destination, mode) { duracionMinutos ->
             if (duracionMinutos == null) {
-                Toast.makeText(context, "No se pudo calcular la duración", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.no_se_pudo_calcular_duracion), Toast.LENGTH_SHORT).show()
                 return@calculateDurationUseCase
             }
 

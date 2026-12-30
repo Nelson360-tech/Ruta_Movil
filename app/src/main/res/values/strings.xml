@@ -3,4 +3,32 @@
     <string name="app_name">Ruta Movil</string>
     <string name="bienvenido_a_rutamovil">Bienvenido_a_RutaMovil</string>
     <string name="iniciar_ruta">Iniciar Ruta</string>
+
+    <string name="sin_rutas_favoritas">No hay rutas favoritas</string>
+    <string name="historial_vacio">📭 No hay rutas en el historial</string>
+    <string name="error_generico">Error: %1$s</string>
+    <string name="calcula_ruta_primero">Primero calcula una ruta</string>
+    <string name="ruta_guardada">Ruta guardada: %1$s</string>
+    <string name="ubicacion_no_disponible">No se pudo obtener ubicación. Usando Madrid</string>
+    <string name="obteniendo_ubicacion">Obteniendo tu ubicación...</string>
+    <string name="selecciona_destino">Selecciona un destino</string>
+    <string name="calculando_rutas">Calculando rutas en %1$s...</string>
+    <string name="no_se_pudo_calcular_duracion">No se pudo calcular la duración</string>
+    <string name="preferencia_guardada">Preferencia guardada</string>
+    <string name="modo_transporte_guardado">Modo de transporte guardado</string>
+    <string name="escribe_algo">Escribe algo</string>
+    <string name="guardado">✅ Guardado</string>
+    <string name="error_corto">❌ Error</string>
+    <string name="ruta_calculada">Ruta calculada: %1$s - %2$s</string>
+    <string name="incidencias_en_ruta">⚠️ %1$d incidencia(s) en tu ruta</string>
+    <string name="permiso_microfono">Concede el micrófono y vuelve a pulsar 🤖</string>
+    <string name="asistente_no_entendido">No te he entendido, escríbelo</string>
+    <string name="asistente_escribe_pregunta">Escribe una pregunta</string>
+    <string name="asistente_escuchando">Escuchando...</string>
+    <string name="asistente_pensando">Pensando...</string>
+    <string name="asistente_sin_respuesta">El asistente no responde. ¿Está arrancado el servidor?</string>
+    <string name="permiso_ubicacion_denegado">Permiso de ubicación denegado</string>
+    <string name="sin_permiso_recordatorios">No podrás recibir recordatorios</string>
+    <string name="nombre_vacio">El nombre no puede estar vacío</string>
+    <string name="error_compartir">Error al compartir: %1$s</string>
 </resources>

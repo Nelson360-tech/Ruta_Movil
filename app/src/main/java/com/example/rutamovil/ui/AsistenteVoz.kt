@@ -21,6 +21,7 @@ import com.example.rutamovil.data.api.AsistenteClient
 import com.example.rutamovil.data.api.ContextoAsistente
 import kotlinx.coroutines.launch
 import java.util.Locale
+import com.example.rutamovil.R
 
 class AsistenteVoz(private val activity: FragmentActivity) {
 
@@ -63,7 +64,7 @@ class AsistenteVoz(private val activity: FragmentActivity) {
             )
             Toast.makeText(
                 activity,
-                "Concede el micrófono y vuelve a pulsar 🤖",
+                activity.getString(R.string.permiso_microfono),
                 Toast.LENGTH_LONG
             ).show()
             return
@@ -109,7 +110,7 @@ class AsistenteVoz(private val activity: FragmentActivity) {
             .setPositiveButton("Preguntar") { _, _ ->
                 val texto = campo.text.toString().trim()
                 if (texto.isEmpty()) {
-                    Toast.makeText(activity, "Escribe una pregunta", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(activity, activity.getString(R.string.asistente_escribe_pregunta), Toast.LENGTH_SHORT).show()
                 } else {
                     enviar(texto, obtenerContexto)
                 }
@@ -126,7 +127,7 @@ class AsistenteVoz(private val activity: FragmentActivity) {
         recognizer = SpeechRecognizer.createSpeechRecognizer(activity).apply {
             setRecognitionListener(object : RecognitionListener {
                 override fun onReadyForSpeech(params: Bundle?) {
-                    Toast.makeText(activity, "Escuchando...", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(activity, activity.getString(R.string.asistente_escuchando), Toast.LENGTH_SHORT).show()
                 }
 
                 override fun onBeginningOfSpeech() {}
@@ -137,7 +138,7 @@ class AsistenteVoz(private val activity: FragmentActivity) {
                 override fun onError(error: Int) {
                     Toast.makeText(
                         activity,
-                        "No te he entendido, escríbelo",
+                        activity.getString(R.string.asistente_no_entendido),
                         Toast.LENGTH_SHORT
                     ).show()
                     mostrarDialogo(obtenerContexto)
@@ -172,14 +173,14 @@ class AsistenteVoz(private val activity: FragmentActivity) {
     }
 
     private fun enviar(texto: String, obtenerContexto: suspend () -> ContextoAsistente) {
-        Toast.makeText(activity, "Pensando...", Toast.LENGTH_SHORT).show()
+        Toast.makeText(activity, activity.getString(R.string.asistente_pensando), Toast.LENGTH_SHORT).show()
         activity.lifecycleScope.launch {
             val contexto = obtenerContexto()
             cliente.preguntar(texto, contexto) { respuesta ->
                 if (respuesta == null) {
                     Toast.makeText(
                         activity,
-                        "El asistente no responde. ¿Está arrancado el servidor?",
+                        activity.getString(R.string.asistente_sin_respuesta),
                         Toast.LENGTH_LONG
                     ).show()
                 } else {

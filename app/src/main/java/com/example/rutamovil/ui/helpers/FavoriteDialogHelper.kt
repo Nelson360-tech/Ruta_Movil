@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.example.rutamovil.R
 
 class FavoriteDialogHelper(
     private val context: Context,
@@ -32,7 +33,7 @@ class FavoriteDialogHelper(
             .setPositiveButton("Guardar") { _, _ ->
                 val nombre = editText.text.toString()
                 if (nombre.isEmpty()) {
-                    Toast.makeText(context, "El nombre no puede estar vacío", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.nombre_vacio), Toast.LENGTH_SHORT).show()
                     return@setPositiveButton
                 }
 

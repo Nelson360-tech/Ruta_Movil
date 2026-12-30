@@ -31,9 +31,17 @@ import org.osmdroid.views.overlay.Polyline
 import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
 import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
 import kotlin.math.roundToInt
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
+import com.example.rutamovil.data.database.RutaDatabase
 
+@AndroidEntryPoint
 class NavigationActivity : AppCompatActivity() {
 
+    @Inject lateinit var routeRepository: com.example.rutamovil.repository.RouteRepository
+    @Inject lateinit var weatherRepository: com.example.rutamovil.repository.WeatherRepository
+    @Inject lateinit var supabaseRepository: SupabaseRepository
+    @Inject lateinit var db: RutaDatabase
     private var currentStepIndex = 0
     private lateinit var fusedLocationClient: com.google.android.gms.location.FusedLocationProviderClient
     private lateinit var steps: List<HashMap<String, Any>>
@@ -46,12 +54,9 @@ class NavigationActivity : AppCompatActivity() {
     private var traficoHistorico = 50
     private lateinit var destinationLatLng: LatLng
     private lateinit var currentMode: String
-    private lateinit var routeRepository: com.example.rutamovil.repository.RouteRepository
     private lateinit var sharedPrefs: android.content.SharedPreferences
     private lateinit var userPrefs: com.example.rutamovil.domain.model.UserPreferences
     private var weatherCondition: String = "clear"
-    private lateinit var weatherRepository: com.example.rutamovil.repository.WeatherRepository
-    private lateinit var supabaseRepository: SupabaseRepository
     private lateinit var dotVerde: android.view.View
     private var refreshJob: Job? = null
     private lateinit var tvConsejo: TextView
@@ -108,8 +113,6 @@ class NavigationActivity : AppCompatActivity() {
             traficoHistorico = intent.getIntExtra("trafico_historico", 50)
             destinationLatLng = LatLng(destLat, destLng)
             currentMode = intent.getStringExtra("mode") ?: "driving"
-            supabaseRepository = SupabaseRepository()
-            val db = com.example.rutamovil.data.database.RutaDatabase.getInstance(this)
             dgtIncidenciasApi = DgtIncidenciasApi(db.incidenciaDao(), applicationContext)
             val layoutConsejos = findViewById<LinearLayout>(R.id.layoutConsejo)
             tvConsejo = findViewById<TextView>(R.id.tvConsejo)
@@ -118,16 +121,6 @@ class NavigationActivity : AppCompatActivity() {
                 val consejos = supabaseRepository.obtenerConsejos(destName)
                 actualizarUIConsejos(consejos, tvConsejo, dotVerde)
             }
-
-            val rutaDatabase = com.example.rutamovil.data.database.RutaDatabase.getInstance(this)
-            val routeProvider = com.example.rutamovil.data.provider.OrsRouteProvider()
-            routeRepository = com.example.rutamovil.repository.RouteRepository(
-                routeProvider,
-                rutaDatabase.rutaDao(),
-                rutaDatabase.routineDao()
-            )
-
-            weatherRepository = com.example.rutamovil.repository.WeatherRepository()
 
             @Suppress("UNCHECKED_CAST")
             steps = intent.getSerializableExtra("steps") as? ArrayList<HashMap<String, Any>>
@@ -194,11 +187,12 @@ class NavigationActivity : AppCompatActivity() {
                 if (incidenciasEnRuta.isNotEmpty()) {
                     Toast.makeText(
                         this@NavigationActivity,
-                        "⚠️ ${incidenciasEnRuta.size} incidencia(s) en tu ruta",
+                        getString(R.string.incidencias_en_ruta, incidenciasEnRuta.size),
                         Toast.LENGTH_LONG
                     ).show()
                 }
             }
+
 
             if (steps.isNotEmpty()) {
                 findViewById<android.widget.TextView>(R.id.tvInstruction).text =
@@ -700,9 +694,8 @@ class NavigationActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             try {
-                val repo = com.example.rutamovil.repository.SupabaseRepository()
                 val resultado = withContext(Dispatchers.IO) {
-                    repo.guardarConsejo(consejo)
+                    supabaseRepository.guardarConsejo(consejo)
                 }
 
                 if (resultado != null) {

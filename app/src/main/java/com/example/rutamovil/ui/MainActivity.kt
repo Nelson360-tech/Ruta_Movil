@@ -166,7 +166,7 @@ class MainActivity : FragmentActivity() {
 
         favoritesViewModel.favorites.observe(this) { rutas ->
             if (rutas.isEmpty()) {
-                Toast.makeText(this, "No hay rutas favoritas", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.sin_rutas_favoritas), Toast.LENGTH_SHORT).show()
                 return@observe
             }
 
@@ -257,7 +257,7 @@ class MainActivity : FragmentActivity() {
 
                     Toast.makeText(
                         this@MainActivity,
-                        "Ruta calculada: ${it.distance} - ${it.duration}",
+                        getString(R.string.ruta_calculada, it.distance, it.duration),
                         Toast.LENGTH_LONG
                     ).show()
                 }
@@ -266,7 +266,7 @@ class MainActivity : FragmentActivity() {
 
         routeViewModel.error.observe(this) { error ->
             error?.let {
-                Toast.makeText(this, "Error: $it", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.error_generico, it), Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -274,7 +274,7 @@ class MainActivity : FragmentActivity() {
 
         historyViewModel.history.observe(this) { historial ->
             if (historial.isEmpty()) {
-                Toast.makeText(this, "📭 No hay rutas en el historial", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.historial_vacio), Toast.LENGTH_SHORT).show()
                 return@observe
             }
 
@@ -294,13 +294,12 @@ class MainActivity : FragmentActivity() {
                         mapManager.updateLocations(originLatLng, destinationLatLng)
                         calculateRoute()
                     } catch (e: Exception) {
-                        Toast.makeText(this@MainActivity, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this@MainActivity, getString(R.string.error_generico, e.message), Toast.LENGTH_SHORT).show()
                     }
                 }
                 .setNegativeButton("Cancelar", null)
                 .show()
         }
-
         autocompleteController.setup(R.id.editTextOrigin, true)
         autocompleteController.setup(R.id.editTextDestination, false)
 
@@ -321,7 +320,7 @@ class MainActivity : FragmentActivity() {
 
         findViewById<Button>(R.id.btnGuardarRuta).setOnClickListener {
             if (originLatLng == null || destinationLatLng == null) {
-                Toast.makeText(this, "Primero calcula una ruta", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.calcula_ruta_primero), Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             favoriteDialogHelper.show(
@@ -329,7 +328,7 @@ class MainActivity : FragmentActivity() {
                 destinationLatLng!!,
                 currentMode
             ) { nombre ->
-                Toast.makeText(this, "Ruta guardada: $nombre", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.ruta_guardada, nombre), Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -343,7 +342,7 @@ class MainActivity : FragmentActivity() {
 
         findViewById<Button>(R.id.btnProgramarRecordatorio).setOnClickListener {
             if (originLatLng == null || destinationLatLng == null) {
-                Toast.makeText(this, "Primero calcula una ruta", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.calcula_ruta_primero), Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             reminderViewModel.mostrarDialogoHoraLlegada(this) { horaDeseada ->
@@ -453,7 +452,7 @@ class MainActivity : FragmentActivity() {
             onError = {
                 if (autocompleteController.modoMiUbicacion) {
                     if (::mapManager.isInitialized) {
-                        Toast.makeText(this, "No se pudo obtener ubicación. Usando Madrid", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this, getString(R.string.ubicacion_no_disponible), Toast.LENGTH_LONG).show()
                         originLatLng = LatLng(40.4168, -3.7038)
                         mapManager.updateLocations(originLatLng, destinationLatLng)
                     } else {
@@ -556,15 +555,15 @@ class MainActivity : FragmentActivity() {
 
     private fun calculateRoute() {
         if (originLatLng == null) {
-            Toast.makeText(this, "Obteniendo tu ubicación...", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.obteniendo_ubicacion), Toast.LENGTH_SHORT).show()
             return
         }
         if (destinationLatLng == null) {
-            Toast.makeText(this, "Selecciona un destino", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.selecciona_destino), Toast.LENGTH_SHORT).show()
             return
         }
 
-        Toast.makeText(this, "Calculando rutas en $currentMode...", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, getString(R.string.calculando_rutas, currentMode), Toast.LENGTH_SHORT).show()
 
         routeViewModel.calculateRoute(
             originLatLng!!,
@@ -577,7 +576,7 @@ class MainActivity : FragmentActivity() {
 
     private fun compartirRutaWhatsApp() {
         if (originLatLng == null || destinationLatLng == null) {
-            Toast.makeText(this, "Primero calcula una ruta", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.calcula_ruta_primero), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -597,7 +596,7 @@ class MainActivity : FragmentActivity() {
             currentMode
         ) { duracionMinutos ->
             if (duracionMinutos == null) {
-                Toast.makeText(this, "No se pudo calcular la duración", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, getString(R.string.no_se_pudo_calcular_duracion), Toast.LENGTH_SHORT).show()
                 return@calculateDurationUseCase
             }
 

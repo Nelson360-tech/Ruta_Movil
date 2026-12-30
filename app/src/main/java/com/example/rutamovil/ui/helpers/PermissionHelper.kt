@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import com.example.rutamovil.R
 
 class PermissionHelper(private val activity: Activity) {
 
@@ -46,14 +47,14 @@ class PermissionHelper(private val activity: Activity) {
                 if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                     onLocationGranted()
                 } else {
-                    Toast.makeText(activity, "Permiso de ubicación denegado", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(activity, activity.getString(R.string.permiso_ubicacion_denegado), Toast.LENGTH_SHORT).show()
                 }
             }
             notificationRequestCode -> {
                 if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                     onNotificationGranted()
                 } else {
-                    Toast.makeText(activity, "No podrás recibir recordatorios", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(activity, activity.getString(R.string.sin_permiso_recordatorios), Toast.LENGTH_SHORT).show()
                 }
             }
         }
