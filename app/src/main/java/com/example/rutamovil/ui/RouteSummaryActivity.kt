@@ -14,15 +14,18 @@ import kotlinx.coroutines.Job
 import com.example.rutamovil.data.models.Consejo
 import android.view.View
 import kotlinx.coroutines.delay
+import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
-
+@AndroidEntryPoint
 class RouteSummaryActivity : AppCompatActivity() {
 
-    private lateinit var supabaseRepository: SupabaseRepository
+    @Inject lateinit var supabaseRepository: SupabaseRepository
     private lateinit var dotVerde: android.view.View
     private var refreshJob: Job? = null
     private lateinit var tvConsejo: TextView
     private var destName: String = ""
+
 
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -31,7 +34,6 @@ class RouteSummaryActivity : AppCompatActivity() {
 
         dotVerde = findViewById(R.id.dotVerde)
 
-        supabaseRepository = SupabaseRepository()
         tvConsejo = findViewById<TextView>(R.id.tvConsejo)
 
         // Recibir datos sueltos
