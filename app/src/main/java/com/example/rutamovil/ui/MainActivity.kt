@@ -107,6 +107,7 @@ class MainActivity : FragmentActivity() {
     private var ultimaDuracionMin: Int? = null
     private var ultimaDistancia: String? = null
     private var ultimaPolyline: List<LatLng> = emptyList()
+    private lateinit var weatherRepository: com.example.rutamovil.repository.WeatherRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -122,6 +123,7 @@ class MainActivity : FragmentActivity() {
         permissionHelper = PermissionHelper(this)
         shareUseCase = ShareUseCase(this)
         asistente = AsistenteVoz(this)
+        weatherRepository = com.example.rutamovil.repository.WeatherRepository()
 
         permissionHelper.checkNotificationPermission(NOTIFICATION_PERMISSION_REQUEST_CODE) {}
 
@@ -435,13 +437,28 @@ class MainActivity : FragmentActivity() {
                 } else {
                     emptyList()
                 }
+
+                val tiempo = if (hayRuta && ultimaPolyline.isNotEmpty()) {
+                    try {
+                        val p = ultimaPolyline.first()
+                        weatherRepository.getWeatherCondition(p.latitude, p.longitude)
+                    } catch (e: Exception) {
+                        android.util.Log.e("ASISTENTE", "error tiempo: ${e.message}")
+                        null
+                    }
+                } else {
+                    null
+                }
+
+                android.util.Log.e("ASISTENTE", "tiempo: $tiempo")
                 com.example.rutamovil.data.api.ContextoAsistente(
                     origen = originNameText,
                     destino = destinationNameText.takeIf { destinationLatLng != null },
                     modo = currentMode,
                     duracionMin = if (hayRuta) ultimaDuracionMin else null,
                     distancia = if (hayRuta) ultimaDistancia else null,
-                    incidencias = incidencias
+                    incidencias = incidencias,
+                    tiempo = tiempo
                 )
             }
         }

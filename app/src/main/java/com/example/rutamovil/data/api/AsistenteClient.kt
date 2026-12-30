@@ -16,7 +16,8 @@ data class ContextoAsistente(
     val modo: String?,
     val duracionMin: Int?,
     val distancia: String?,
-    val incidencias: List<String>
+    val incidencias: List<String>,
+    val tiempo: String? = null
 )
 
 class AsistenteClient(
@@ -39,6 +40,7 @@ class AsistenteClient(
         if (contexto.duracionMin != null) ctx.put("duracion_min", contexto.duracionMin)
         if (contexto.distancia != null) ctx.put("distancia", contexto.distancia)
         ctx.put("incidencias", JSONArray(contexto.incidencias))
+        if (contexto.tiempo != null) ctx.put("tiempo", contexto.tiempo)
 
         val cuerpo = JSONObject()
         cuerpo.put("mensaje", mensaje)
@@ -46,6 +48,7 @@ class AsistenteClient(
 
         val request = Request.Builder()
             .url("$baseUrl/asistente")
+            .addHeader("X-App-Token", "Complutel275")
             .post(
                 cuerpo.toString()
                     .toRequestBody("application/json; charset=utf-8".toMediaType())
@@ -63,6 +66,7 @@ class AsistenteClient(
                     }
                 }
             } catch (e: Exception) {
+                android.util.Log.e("ASISTENTE_ERR", "Error: ${e.message}", e)
                 e.printStackTrace()
                 null
             }

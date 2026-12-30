@@ -39,30 +39,31 @@ class DgtIncidenciasApi(
         // 2. Si no, descargar
         try {
             val request = Request.Builder().url(url).build()
-            val xml = client.newCall(request).execute().use { response ->
-                android.util.Log.e("DGT_API", "HTTP ${response.code}")
-                if (!response.isSuccessful) null else response.body?.string()
-            }
-            if (xml == null) return@withContext dao.obtenerTodas().map { it.toDomain() }
-            android.util.Log.e("DGT_API", "tamaño: ${xml.length}")
+            val response = client.newCall(request).execute()
+            val xml = response.body?.string() ?: return@withContext emptyList()
+            android.util.Log.e("DGT_API", "HTTP ${response.code} - tamaño: ${xml.length}")
 
             val incidencias = parsearXml(xml)
 
             // 3. Guardar en Room solo si hay datos
-            if (incidencias.isNotEmpty()) {
-                try {
-                    dao.reemplazarTodas(incidencias.map { it.toEntity() })
-                    prefs.edit().putLong("ultima_descarga", ahora).apply()
-                    android.util.Log.e("DGT_API", "Guardadas en caché: ${incidencias.size}")
-                } catch (e: Exception) {
-                    android.util.Log.e("DGT_API", "Error guardando caché: ${e.message}")
-                }
+            try {
+                dao.reemplazarTodas(incidencias.map { it.toEntity() })
+                prefs.edit().putLong("ultima_descarga", ahora).apply()
+                android.util.Log.e("DGT_API", "Guardadas en caché: ${incidencias.size}")
+            } catch (e: Exception) {
+                android.util.Log.e("DGT_API", "Error guardando caché: ${e.message}")
             }
 
             incidencias
         } catch (e: Exception) {
             android.util.Log.e("DGT_API", "ERROR: ${e.message}")
-            dao.obtenerTodas().map { it.toDomain() }
+            val cacheVieja = dao.obtenerTodas()
+            if (cacheVieja.isNotEmpty()) {
+                android.util.Log.e("DGT_API", "Usando caché vieja: ${cacheVieja.size}")
+                cacheVieja.map { it.toDomain() }
+            } else {
+                emptyList()
+            }
         }
     }
 
