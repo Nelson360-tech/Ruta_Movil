@@ -1,50 +1,105 @@
-# 🗺️ RutaMovil — Gestor de movilidad inteligente
+# 🗺️ RutaMovil — Asistente de movilidad con IA y voz
 
 > Proyecto universitario — Ingeniería Informática (Universidad Carlemany)
 
-No es una simple app de mapas: es un gestor de movilidad personal que aprende tus hábitos de desplazamiento, te avisa de tráfico e incidencias, y te da recomendaciones de otros usuarios en tiempo real.
+RutaMovil es una app Android de navegación que no solo calcula rutas: te habla. Le preguntas por voz cómo vas, cuánto tardas o si hay incidencias en tu camino, y un asistente de IA te responde en voz alta usando los datos de tu ruta.
 
-## 🎯 Qué resuelve
+## ✨ Funcionalidades
 
-Además de calcular y navegar rutas, la app:
-- **Aprende tus rutinas**: detecta patrones en tu historial de viajes (ej. "todos los lunes a las 8am vas a X") y te sugiere cargarlos automáticamente.
-- **Predice el tráfico** de una ruta comparando congestión actual con datos históricos.
-- **Recibe consejos de otros usuarios** sobre destinos concretos (ej. "sube al vagón 3 para tener la salida más a mano"), mediante un backend colaborativo.
-- **Guarda historial y favoritos**, y permite programar recordatorios de llegada con notificaciones.
+- **Rutas y navegación** en coche, a pie y en bici, con indicaciones por voz (TextToSpeech) y recálculo periódico de la ruta.
+- **Origen flexible**: tu ubicación GPS o un origen escrito a mano, con autocompletado de lugares.
+- **Incidencias de la DGT en tiempo real** (DATEX II v3.7): se pintan en el mapa solo las que están en tu ruta y la app te avisa por voz cuando se acercan.
+- **Asistente de IA por voz**: pulsas el botón 🤖, hablas y te responde en voz alta. Conoce tu origen, destino, duración, distancia e incidencias de la ruta.
+- **Rutinas y predicción de tráfico**: detecta tus patrones de viaje y compara la congestión actual con la histórica.
+- **Consejos colaborativos** de otros usuarios sobre destinos concretos (Supabase).
+- **Favoritos, historial y recordatorios** de llegada con notificaciones, y compartir ruta por WhatsApp.
+
+## 📸 Capturas
+
+| Pantalla principal | Navegación | Asistente |
+|---|---|---|
+| ![Principal](docs/capturas/principal.png) | ![Navegación](docs/capturas/navegacion.png) | ![Asistente](docs/capturas/asistente.png) |
 
 ## 🏗️ Arquitectura
 
-Clean Architecture con separación en capas (`data` / `domain` / `usecases` / `viewmodel` / `ui`):
+```mermaid
+flowchart LR
+    App[App Android] -->|/ruta| BE[Backend FastAPI]
+    App -->|/asistente| BE
+    BE --> ORS[OpenRouteService]
+    BE --> IA[Modelo de IA]
+    App --> DGT[DGT DATEX II]
+    App --> SB[Supabase]
+    App --> PH[Photon geocoder]
+```
 
-- **Use Cases** independientes por dominio: `route`, `Favorites`, `reminders`, `share`, más `DetectPatternsUseCase` y `PredictTrafficUseCase`
-- **Repositories**: `RouteRepository`, `FavoritesRepository`, `HistoryRepository`, `ReminderRepository`, `SupabaseRepository`
-- **ViewModels** con `LiveData` para estado de carga/error/resultado (`RouteViewModel`, `FavoritesViewModel`, `HistoryViewModel`, `ReminderViewModel`)
-- **WorkManager** para detección periódica de rutinas en segundo plano
+**App Android** con Clean Architecture por capas (`data` / `domain` / `usecases` / `viewmodel` / `ui`):
+
+- **Use Cases** independientes por dominio: rutas, favoritos, recordatorios, compartir, detección de patrones y predicción de tráfico.
+- **Repositories** para rutas, favoritos, historial, recordatorios y Supabase.
+- **ViewModels** con `LiveData` para el estado de carga, error y resultado.
+- **Hilt** para inyección de dependencias (migración en curso) y **WorkManager** para tareas en segundo plano.
+
+**Backend propio (FastAPI)** en `backend/`:
+
+- `POST /ruta`: calcula la ruta con OpenRouteService. La clave del servicio vive solo en el servidor, nunca en la app.
+- `POST /asistente`: recibe la pregunta y el contexto de la ruta, y devuelve una respuesta breve pensada para ser escuchada.
+- Capa de **proveedor de IA intercambiable**: cambiar de modelo es cambiar una variable de entorno, sin tocar la app.
+- Acceso protegido con un token de aplicación.
 
 ## 🛠️ Stack técnico
 
-- **Lenguaje:** Kotlin
-- **UI:** Android Views + Jetpack (en migración a Compose)
-- **Persistencia local:** Room
-- **Backend colaborativo:** Supabase (Postgres + REST vía Retrofit/OkHttp)
-- **Mapas y ubicación:** Google Maps SDK, Places SDK, FusedLocationProvider, Geocoder
-- **Concurrencia:** Kotlin Coroutines (`viewModelScope`, `Dispatchers.IO`)
-- **Tareas en segundo plano:** WorkManager
-- **Testing:** JUnit + MockK (tests de repositorio con mocks, casos de error y fallback)
+- **App:** Kotlin, Android Views, Room, Retrofit/OkHttp, Coroutines, WorkManager, Hilt
+- **Mapas:** osmdroid con teselas de CARTO y datos de © OpenStreetMap contributors
+- **Rutas:** OpenRouteService (vía backend); OSRM como proveedor alternativo
+- **Autocompletado:** Photon (Komoot)
+- **Incidencias:** datos abiertos de la DGT (DATEX II v3.7), con caché local en Room
+- **Voz:** SpeechRecognizer (entrada) y TextToSpeech (salida)
+- **Backend:** Python, FastAPI, httpx
+- **Colaborativo:** Supabase (Postgres)
+- **Testing:** JUnit y MockK
 
-## 🧠 Decisiones técnicas destacadas
+## 🔐 Seguridad
 
-- **Detección de patrones**: agrupa el historial por día de la semana + franja horaria; si detecta 3+ viajes similares, genera una `Routine` con un nivel de confianza (`nº de viajes / 30`).
-- **Predicción de tráfico modelada con `sealed class`** (`TrafficResult.High/Medium/Low/Error`), obligando a manejar todos los casos en tiempo de compilación.
-- **Resiliencia en el repositorio**: si falla la consulta de estadísticas de congestión, se usa un valor por defecto seguro en vez de propagar el error.
-- **Tests con MockK** que simulan la API y la base de datos para probar casos límite (fallo de red sin caché, fallo de base de datos) de forma aislada.
+Ninguna clave se sube al repositorio. En la app se leen de `local.properties` y en el backend de un archivo `.env`; ambos están en `.gitignore`.
 
 ## ⚙️ Cómo ejecutarlo
 
-1. Clonar el repositorio
-2. Crear un archivo `local.properties` con tu propia `MAPS_API_KEY` y `PLACES_API_KEY`
-3. Abrir en Android Studio y ejecutar sobre un emulador o dispositivo físico
+### 1. Backend
 
-## 📌 Estado
+```bash
+cd backend
+python -m venv .venv
+.venv\Scripts\activate        # en Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env          # en Windows: Copy-Item .env.example .env
+```
 
-En desarrollo activo — funcionalidades principales operativas (navegación, historial, favoritos, recordatorios, predicción de tráfico, consejos colaborativos, detección de rutinas). Próximos pasos: ampliar cobertura de tests y migración de UI a Jetpack Compose.
+Rellena `backend/.env` con tus claves (`GEMINI_API_KEY`, `ORS_API_KEY`, `APP_TOKEN`...) y arranca:
+
+```bash
+uvicorn main:app --reload
+```
+
+### 2. App Android
+
+1. Clona el repositorio.
+2. En la raíz, crea `local.properties` con:
+
+```
+CARTO_KEY=tu_clave_de_carto
+APP_TOKEN=el_mismo_token_que_en_el_backend
+```
+
+3. Abre el proyecto en Android Studio y ejecútalo en un emulador (la app llega al backend de tu PC por `10.0.2.2:8000`).
+
+## 📌 Estado y próximos pasos
+
+En desarrollo activo. Funcionan la navegación, las incidencias DGT, el asistente por voz, favoritos, historial, recordatorios y rutinas.
+
+Próximos pasos:
+
+- Avisos que la app dice sola durante la navegación, redactados por la IA.
+- Instrucciones de transporte público (bus y metro).
+- Terminar la migración a Hilt y ampliar la cobertura de tests.
+- Desplegar el backend (ahora corre en local).
