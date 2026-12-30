@@ -2,11 +2,9 @@ package com.example.rutamovil.di
 
 import android.content.Context
 import androidx.room.Room
-import com.example.rutamovil.data.api.GoogleMapsApi
 import com.example.rutamovil.data.database.RoutineDao
 import com.example.rutamovil.data.database.RutaDao
 import com.example.rutamovil.data.database.RutaDatabase
-import com.example.rutamovil.data.provider.GoogleMapsRouteProvider
 import com.example.rutamovil.data.repository.FavoritesRepository
 import com.example.rutamovil.repository.HistoryRepository
 import com.example.rutamovil.repository.ReminderRepository
@@ -37,12 +35,12 @@ object AppModule {
     @Provides fun provideRutaDao(db: RutaDatabase): RutaDao = db.rutaDao()
     @Provides fun provideRoutineDao(db: RutaDatabase): RoutineDao = db.routineDao()
 
-    @Provides @Singleton fun provideGoogleMapsApi() = GoogleMapsApi()
     @Provides @Singleton fun provideSupabaseRepository() = SupabaseRepository()
 
     @Provides @Singleton
-    fun provideRouteRepository(api: GoogleMapsApi, rutaDao: RutaDao, routineDao: RoutineDao) =
-        RouteRepository(OrsRouteProvider(), api, rutaDao, routineDao)
+    fun provideRouteRepository(rutaDao: RutaDao, routineDao: RoutineDao) =
+        RouteRepository(OrsRouteProvider(), rutaDao, routineDao)
+
     @Provides fun provideFavoritesRepository(dao: RutaDao) = FavoritesRepository(dao)
     @Provides fun provideReminderRepository(dao: RutaDao) = ReminderRepository(dao)
     @Provides fun provideCalculateRouteUseCase(repo: RouteRepository) = CalculateRouteUseCase(repo)
@@ -53,4 +51,5 @@ object AppModule {
     @Provides fun provideGetFavoriteRoutesUseCase(dao: RutaDao) = GetFavoriteRoutesUseCase(dao)
     @Provides fun provideScheduleReminderUseCase(repo: ReminderRepository, @ApplicationContext context: Context) =
         ScheduleReminderUseCase(repo, context)
+
 }

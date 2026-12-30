@@ -123,7 +123,6 @@ class NavigationActivity : AppCompatActivity() {
             val routeProvider = com.example.rutamovil.data.provider.OrsRouteProvider()
             routeRepository = com.example.rutamovil.repository.RouteRepository(
                 routeProvider,
-                com.example.rutamovil.data.api.GoogleMapsApi(),
                 rutaDatabase.rutaDao(),
                 rutaDatabase.routineDao()
             )

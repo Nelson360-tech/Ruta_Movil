@@ -15,12 +15,10 @@ import kotlin.math.abs
 import com.example.rutamovil.domain.model.Routine
 import com.example.rutamovil.data.database.RoutineDao
 import com.example.rutamovil.domain.RouteProvider
-import com.example.rutamovil.data.api.GoogleMapsApi
 
 
 class RouteRepository(
     private val routeProvider: RouteProvider,
-    private val api: GoogleMapsApi,
     private val dao: RutaDao,
     private val routineDao: RoutineDao
 ) {
@@ -49,40 +47,10 @@ class RouteRepository(
             null
         }
 
-        // 2. Si hay caché válido
-        if (cache != null && ahora - cache.timestamp < UN_DIA) {
-            try {
-                val json = JSONObject(cache.resultadoJson)
-                val routes = json.getJSONArray("routes")
-                if (routes.length() > 0) {
-                    val points = routes.getJSONObject(0)
-                        .getJSONObject("overview_polyline")
-                        .getString("points")
-                    val polyline = api.decodePolyline(points)
-                    return@withContext Route(
-                        origin = originLatLng,
-                        destination = destLatLng,
-                        originName = originName,
-                        destinationName = destinationName,
-                        mode = mode,
-                        polyline = polyline,
-                        distance = cache.distancia,
-                        duration = cache.duracion,
-                        prediccion = "",
-                        alternatives = null,
-                        steps = emptyList()
-                    )
-                }
-            } catch (e: Exception) {
-                // Caché corrupto, continuar
-            }
-        }
-
         // 3. Obtener ruta del proveedor
-        android.util.Log.e("REPO", "Llamando a getRoute: ${origin.lat},${origin.lng} -> ${destination.lat},${destination.lng}")
-        val route = routeProvider.getRoute(origin, destination, originName,destinationName, mode)
-        android.util.Log.e("REPO", "getRoute devolvió: ${route != null}")
+        val route = routeProvider.getRoute(origin, destination, originName, destinationName, mode)
         if (route == null) return@withContext null
+
         // 4. Guardar en caché
         try {
             val cacheEntry = RutaCache(
