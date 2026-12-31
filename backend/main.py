@@ -38,7 +38,7 @@ class Contexto(BaseModel):
 class Peticion(BaseModel):
     mensaje: str
     contexto: Optional[Contexto] = None
-
+    aviso: bool = False
 
 class RutaPeticion(BaseModel):
     origin_lat: float
@@ -84,11 +84,14 @@ async def asistente(p: Peticion, x_app_token: Optional[str] = Header(default=Non
     mensaje = f"Contexto:\n{texto_contexto(p.contexto)}\n\nUsuario: {p.mensaje}"
     try:
         respuesta = await ia.responder(SISTEMA, mensaje)
-    except ErrorIA as e:
+    except ErrorIA:
+        if p.aviso:
+            raise HTTPException(status_code=503, detail="IA no disponible")
         return {
             "respuesta": "Ahora mismo no puedo responder. Inténtalo de nuevo en un momento."
         }
     return {"respuesta": respuesta}
+
 
 @app.post("/ruta")
 async def ruta(p: RutaPeticion, x_app_token: Optional[str] = Header(default=None)):

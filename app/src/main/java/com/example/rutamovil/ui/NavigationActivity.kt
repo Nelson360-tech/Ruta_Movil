@@ -34,6 +34,8 @@ import kotlin.math.roundToInt
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import com.example.rutamovil.data.database.RutaDatabase
+import com.example.rutamovil.data.api.AsistenteClient
+import com.example.rutamovil.data.api.ContextoAsistente
 
 @AndroidEntryPoint
 class NavigationActivity : AppCompatActivity() {
@@ -64,6 +66,7 @@ class NavigationActivity : AppCompatActivity() {
     private var lastRouteCheck = 0L
 
     private var siguiendoUsuario = false
+    private val asistenteClient = AsistenteClient()
 
     private lateinit var dgtIncidenciasApi: DgtIncidenciasApi
     private var incidenciasDgt: List<IncidenciaDgt> = emptyList()
@@ -73,6 +76,7 @@ class NavigationActivity : AppCompatActivity() {
     private val incidenciasAvisadas = mutableSetOf<String>()
 
     private data class IncidenciaEnRuta(val inc: IncidenciaDgt, val indiceRuta: Int)
+
 
     override fun onCreate(savedInstanceState: Bundle?) {
         try {
@@ -296,7 +300,21 @@ class NavigationActivity : AppCompatActivity() {
             else -> "una incidencia"
         }
     }
-
+    private fun anunciar(evento: String, textoBase: String) {
+        val contexto = ContextoAsistente(
+            origen = null,
+            destino = destName,
+            modo = currentMode,
+            duracionMin = getRemainingTime(),
+            distancia = null,
+            incidencias = emptyList()
+        )
+        val peticion = "Vas conduciendo con el usuario. Avísale de esto con una sola " +
+                "frase corta y natural, sin saludar: $evento"
+        asistenteClient.preguntar(peticion, contexto, aviso = true) { respuesta ->
+            speakInstruction(respuesta ?: textoBase)
+        }
+    }
     private fun avisarIncidenciasProximas(posActual: LatLng) {
         if (rutaPolyline.isEmpty() || incidenciasEnRuta.isEmpty()) return
 
@@ -323,8 +341,10 @@ class NavigationActivity : AppCompatActivity() {
                 } else {
                     "${(metros / 1000).roundToInt()} kilómetros"
                 }
-                speakInstruction(
-                    "Atención: ${describirIncidencia(e.inc)} en la ${e.inc.carretera}, a $dist"
+                val texto = "Atención: ${describirIncidencia(e.inc)} en la ${e.inc.carretera}, a $dist"
+                anunciar(
+                    "Hay ${describirIncidencia(e.inc)} en la ${e.inc.carretera}, a $dist por delante",
+                    texto
                 )
             }
         }
@@ -671,7 +691,10 @@ class NavigationActivity : AppCompatActivity() {
 
                 if (mejora > 5) {
                     withContext(kotlinx.coroutines.Dispatchers.Main) {
-                        speakInstruction("He encontrado una ruta mejor, $mejora minutos más rápida. Te redirijo.")
+                        anunciar(
+                            "He encontrado una ruta $mejora minutos más rápida y te estoy redirigiendo",
+                            "He encontrado una ruta mejor, $mejora minutos más rápida. Te redirijo."
+                        )
                         updateRoute(newRoute)
                     }
                 }

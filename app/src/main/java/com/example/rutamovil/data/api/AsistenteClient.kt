@@ -2,6 +2,7 @@ package com.example.rutamovil.data.api
 
 import android.os.Handler
 import android.os.Looper
+import com.example.rutamovil.BuildConfig
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -31,6 +32,7 @@ class AsistenteClient(
     fun preguntar(
         mensaje: String,
         contexto: ContextoAsistente,
+        aviso: Boolean = false,
         callback: (String?) -> Unit
     ) {
         val ctx = JSONObject()
@@ -45,10 +47,11 @@ class AsistenteClient(
         val cuerpo = JSONObject()
         cuerpo.put("mensaje", mensaje)
         cuerpo.put("contexto", ctx)
+        cuerpo.put("aviso", aviso)
 
         val request = Request.Builder()
             .url("$baseUrl/asistente")
-            .addHeader("X-App-Token", "Complutel275")
+            .addHeader("X-App-Token", BuildConfig.APP_TOKEN)
             .post(
                 cuerpo.toString()
                     .toRequestBody("application/json; charset=utf-8".toMediaType())
@@ -66,8 +69,7 @@ class AsistenteClient(
                     }
                 }
             } catch (e: Exception) {
-                android.util.Log.e("ASISTENTE_ERR", "Error: ${e.message}", e)
-                e.printStackTrace()
+                android.util.Log.e("ASISTENTE_ERR", "Error: ${e.message}")
                 null
             }
             main.post { callback(respuesta) }

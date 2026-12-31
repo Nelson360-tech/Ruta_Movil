@@ -1,18 +1,24 @@
 package com.example.rutamovil.ui
 
-import android.location.Location
 import com.example.rutamovil.data.IncidenciaDgt
 import com.google.android.gms.maps.model.LatLng
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 object IncidenciasRuta {
 
     private fun distancia(a: LatLng, b: LatLng): Float {
-        val r = FloatArray(1)
-        Location.distanceBetween(a.latitude, a.longitude, b.latitude, b.longitude, r)
-        return r[0]
+        val radioTierra = 6371000.0
+        val dLat = Math.toRadians(b.latitude - a.latitude)
+        val dLng = Math.toRadians(b.longitude - a.longitude)
+        val h = sin(dLat / 2) * sin(dLat / 2) +
+                cos(Math.toRadians(a.latitude)) * cos(Math.toRadians(b.latitude)) *
+                sin(dLng / 2) * sin(dLng / 2)
+        return (radioTierra * 2 * atan2(sqrt(h), sqrt(1 - h))).toFloat()
     }
-
     private fun describir(inc: IncidenciaDgt): String {
         val t = "${inc.causa} ${inc.descripcion}".lowercase()
         return when {

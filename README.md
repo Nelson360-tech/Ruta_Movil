@@ -4,17 +4,7 @@
 
 > Proyecto universitario — Ingeniería Informática (Universidad Carlemany)
 
-RutaMovil es una app Android de navegación que no solo calcula rutas: te habla. Le preguntas por voz cómo vas, cuánto tardas o si hay incidencias en tu camino, y un asistente de IA te responde en voz alta usando los datos de tu ruta.
-
-## ✨ Funcionalidades
-
-- **Rutas y navegación** en coche, a pie y en bici, con indicaciones por voz (TextToSpeech) y recálculo periódico de la ruta.
-- **Origen flexible**: tu ubicación GPS o un origen escrito a mano, con autocompletado de lugares.
-- **Incidencias de la DGT** (DATEX II v3.7): se pintan en el mapa solo las que están en tu ruta y la app te avisa por voz cuando se acercan.
-- **Asistente de IA por voz**: pulsas el botón 🤖, hablas y te responde en voz alta. Conoce tu origen, destino, duración, distancia e incidencias de la ruta, y no inventa datos que no tiene.
-- **Rutinas y predicción de tráfico**: detecta tus patrones de viaje y compara la congestión actual con la histórica.
-- **Consejos colaborativos** de otros usuarios sobre destinos concretos (Supabase).
-- **Favoritos, historial y recordatorios** de llegada con notificaciones, y compartir ruta por WhatsApp.
+RutaMovil es una app Android de navegación que no solo calcula rutas: te habla. Le preguntas por voz cómo vas, cuánto tardas, qué tiempo hace o si hay incidencias en tu camino, y un asistente de IA te responde en voz alta usando los datos reales de tu ruta.
 
 ## 📸 Capturas
 
@@ -27,6 +17,30 @@ RutaMovil es una app Android de navegación que no solo calcula rutas: te habla.
 ### Asistente por voz
 ![Asistente](docs/capturas/asistente.png)
 
+## ✨ Funcionalidades
+
+**Rutas y navegación**
+- Rutas en coche, a pie y en bici, con ruta dibujada sobre el mapa y resumen paso a paso.
+- Navegación guiada con indicaciones por voz (TextToSpeech), seguimiento de tu posición y recálculo periódico por si hay una ruta mejor.
+- Origen flexible: tu ubicación GPS o un origen escrito a mano, con autocompletado de lugares.
+- Preferencias de navegación: evitar tráfico, preferir autopistas, modo de transporte por defecto.
+
+**Asistente de IA por voz**
+- Pulsas el botón 🤖, hablas y te responde en voz alta.
+- Conoce tu origen, destino, duración, distancia, las incidencias de tu ruta y el tiempo en el origen.
+- Está instruido para no inventar: si no tiene un dato, lo dice.
+- Si el micrófono falla, cae a un cuadro de texto con preguntas sugeridas.
+
+**Incidencias y datos en vivo**
+- Incidencias de la DGT (DATEX II v3.7): se pintan en el mapa solo las que están sobre tu ruta, y la app avisa por voz cuando te acercas a una.
+- Consejos colaborativos de otros usuarios sobre destinos concretos (Supabase), con indicador de estado.
+
+**Organización personal**
+- Favoritos, historial de rutas y detección de la ruta más frecuente según hora y día.
+- Rutinas detectadas automáticamente en segundo plano y predicción de tráfico (actual frente a histórico).
+- Recordatorios de salida según la hora a la que quieres llegar, con notificación.
+- Compartir ruta por WhatsApp.
+
 ## 🏗️ Arquitectura
 
 ```mermaid
@@ -38,30 +52,38 @@ flowchart LR
     App --> DGT[DGT DATEX II]
     App --> SB[Supabase]
     App --> PH[Photon geocoder]
+    App --> OW[OpenWeatherMap]
 ```
 
-**App Android** con Clean Architecture por capas (`data` / `domain` / `usecases` / `viewmodel` / `ui`):
+### App Android
 
-- **Use Cases** independientes por dominio: rutas, favoritos, recordatorios, compartir, detección de patrones y predicción de tráfico.
-- **Repositories** para rutas, favoritos, historial, recordatorios y Supabase.
+Clean Architecture por capas (`data` / `domain` / `usecases` / `viewmodel` / `ui`):
+
+- **Use Cases** independientes: rutas, favoritos, recordatorios, compartir, historial, detección de patrones y predicción de tráfico.
+- **Repositories** para rutas, favoritos, historial, recordatorios, clima y Supabase.
 - **ViewModels** con `LiveData` para el estado de carga, error y resultado.
-- **Hilt** para inyección de dependencias: todos los ViewModels de la pantalla principal usan `@HiltViewModel`. **WorkManager** para tareas en segundo plano.
+- **Hilt** para inyección de dependencias en pantallas, ViewModels y el worker de rutinas (`@HiltWorker`).
+- **WorkManager** para detectar rutinas en segundo plano y **AlarmManager** para los recordatorios.
+- **Room** como caché local (rutas, favoritos, historial, recordatorios, rutinas e incidencias DGT).
 - Corrutinas ligadas al ciclo de vida (`lifecycleScope` / `viewModelScope`), sin `GlobalScope`.
+- Textos de la interfaz en `strings.xml`.
 
-**Backend propio (FastAPI)** en `backend/`:
+### Backend propio (FastAPI) en `backend/`
 
+- `GET /salud`: comprobación de estado.
 - `POST /ruta`: calcula la ruta con OpenRouteService. La clave del servicio vive solo en el servidor, nunca en la app.
 - `POST /asistente`: recibe la pregunta y el contexto de la ruta, y devuelve una respuesta breve pensada para ser escuchada.
-- Capa de **proveedor de IA intercambiable**: cambiar de modelo es cambiar una variable de entorno, sin tocar la app.
-- Acceso protegido con un token de aplicación.
+- Capa de **proveedor de IA intercambiable** (`proveedores.py`): cambiar de modelo es cambiar una variable de entorno, sin tocar la app.
+- Acceso protegido con un token de aplicación (`X-App-Token`).
 
 ## 🛠️ Stack técnico
 
-- **App:** Kotlin, Android Views, Room, OkHttp, Coroutines, WorkManager, Hilt
+- **App:** Kotlin, Android Views, Room, Retrofit/OkHttp, Coroutines, WorkManager, Hilt
 - **Mapas:** osmdroid con teselas de CARTO y datos de © OpenStreetMap contributors
-- **Rutas:** OpenRouteService (vía backend); OSRM como proveedor alternativo
+- **Rutas:** OpenRouteService (vía backend); OSRM como proveedor alternativo y para calcular duraciones
 - **Autocompletado:** Photon (Komoot)
 - **Incidencias:** datos abiertos de la DGT (DATEX II v3.7), con caché local en Room
+- **Tiempo:** OpenWeatherMap
 - **Voz:** SpeechRecognizer (entrada) y TextToSpeech (salida)
 - **Backend:** Python, FastAPI, httpx
 - **Colaborativo:** Supabase (Postgres)
@@ -114,6 +136,6 @@ En desarrollo activo. Funcionan la navegación, las incidencias DGT, el asistent
 Próximos pasos:
 
 - Avisos que la app dice sola durante la navegación, redactados por la IA.
-- Instrucciones de transporte público (bus y metro).
-- Terminar la migración a Hilt (pantalla de navegación) y ampliar la cobertura de tests.
+- Instrucciones de transporte público (bus y metro) con datos GTFS.
+- Ampliar la cobertura de tests.
 - Desplegar el backend (ahora corre en local) y publicar un APK de demostración.
