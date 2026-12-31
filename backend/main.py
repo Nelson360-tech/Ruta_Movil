@@ -8,6 +8,7 @@ load_dotenv()
 
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel
+from transporte import router as transporte_router
 
 from proveedores import ErrorIA, obtener_proveedor
 
@@ -69,6 +70,8 @@ def texto_contexto(c: Optional[Contexto]) -> str:
     resultado = "\n".join(lineas) or "Sin contexto de ruta."
     print("CONTEXTO:", resultado)
     return resultado
+app.include_router(transporte_router)
+
 
 @app.get("/salud")
 def salud():
